@@ -28,6 +28,8 @@ public:
 	
 	virtual void HandleDamage(float Damage, AActor* DamageInstigator);
 	bool IsDead() const;
+	
+	void ApplyHitStop(float Duration);
 
 protected:
 	// Called when the game starts or when spawned
@@ -68,5 +70,6 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Death")
 	TArray<TObjectPtr<UAnimMontage>> DeathRightMontages;
 
-	
+private:
+	FTimerHandle HitStopTimer;
 };

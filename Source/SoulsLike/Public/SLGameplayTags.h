@@ -28,4 +28,6 @@ namespace SLGameplayTags
 
 	// Veri: hasar miktarını effect'e taşımak için (SetByCaller)
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Damage);
+	
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(GameplayCue_Hit);
 }

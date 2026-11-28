@@ -55,6 +55,17 @@ bool ASLCharacterBase::IsDead() const
 	return GetAbilitySystemComponent()->HasMatchingGameplayTag(SLGameplayTags::State_Dead);
 }
 
+void ASLCharacterBase::ApplyHitStop(float Duration)
+{
+	if (Duration <= 0.f) return;
+
+	// Yalnızca bu karakteri yavaşlatır; timer dünya zamanında çalıştığı için süre kaymaz.
+	CustomTimeDilation = 0.02f;
+	GetWorldTimerManager().SetTimer(HitStopTimer,
+		FTimerDelegate::CreateWeakLambda(this, [this]() { CustomTimeDilation = 1.f; }),
+		Duration, false);
+}
+
 // Called when the game starts or when spawned
 void ASLCharacterBase::BeginPlay()
 {

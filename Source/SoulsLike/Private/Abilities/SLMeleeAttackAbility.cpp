@@ -9,7 +9,9 @@
 #include "Abilities/SLAttributeSet.h"
 #include "Abilities/Tasks/AbilityTask_PlayMontageAndWait.h"
 #include "Abilities/Tasks/AbilityTask_WaitGameplayEvent.h"
+#include "Characters/SLCharacterBase.h"
 #include "Combat/SLCombatComponent.h"
+#include "GameFramework/PlayerController.h"
 
 USLMeleeAttackAbility::USLMeleeAttackAbility()
 {
@@ -124,10 +126,39 @@ void USLMeleeAttackAbility::OnWeaponHit(AActor* Target, const FHitResult& Hit)
 		return;                                
 	}
 
-	FGameplayEffectSpecHandle Spec = MakeOutgoingGameplayEffectSpec(DamageEffect);
-	Spec.Data->SetSetByCallerMagnitude(SLGameplayTags::Data_Damage, Steps[ComboIndex].Damage);
+	if (!Steps.IsValidIndex(ComboIndex)) return;
+	const FSLAttackStep& Step = Steps[ComboIndex];
 
+	// 1. Hasar
+	FGameplayEffectSpecHandle Spec = MakeOutgoingGameplayEffectSpec(DamageEffect);
+	Spec.Data->SetSetByCallerMagnitude(SLGameplayTags::Data_Damage, Step.Damage);
 	GetAbilitySystemComponentFromActorInfo()->ApplyGameplayEffectSpecToTarget(*Spec.Data.Get(), TargetASC);
+
+	// 2. Hitstop: saldıran da vurulan da bir an donar
+	ASLCharacterBase* Avatar = Cast<ASLCharacterBase>(GetAvatarActorFromActorInfo());
+	ASLCharacterBase* TargetChar = Cast<ASLCharacterBase>(Target);
+	if (Avatar) Avatar->ApplyHitStop(Step.HitStop);
+	if (TargetChar) TargetChar->ApplyHitStop(Step.HitStop);
+
+	// 3. Kamera: vuran ya da vurulan oyuncuysa onun kamerası sarsılır (yapay zekâda controller oyuncu değildir)
+	if (Step.CameraShake)
+	{
+		for (const ASLCharacterBase* Character : { Avatar, TargetChar })
+		{
+			if (!Character) continue;
+			if (APlayerController* PC = Cast<APlayerController>(Character->GetController()))
+			{
+				PC->ClientStartCameraShake(Step.CameraShake, Step.ShakeScale);
+			}
+		}
+	}
+
+	// 4. Ses ve kıvılcım: GCN_Hit çarpma noktasında çalışır
+	FGameplayCueParameters CueParams;
+	CueParams.Location = Hit.ImpactPoint;
+	CueParams.Normal = Hit.ImpactNormal;
+	CueParams.Instigator = GetAvatarActorFromActorInfo();
+	TargetASC->ExecuteGameplayCue(SLGameplayTags::GameplayCue_Hit, CueParams);
 	
 }
 

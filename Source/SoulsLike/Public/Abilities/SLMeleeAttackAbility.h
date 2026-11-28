@@ -7,6 +7,7 @@
 #include "SLMeleeAttackAbility.generated.h"
 
 class UAbilityTask_PlayMontageAndWait;
+class UCameraShakeBase;
 
 USTRUCT(BlueprintType)
 struct FSLAttackStep
@@ -18,6 +19,10 @@ struct FSLAttackStep
 
 	UPROPERTY(EditDefaultsOnly)
 	float Damage = 25.f;
+	
+	UPROPERTY(EditDefaultsOnly) float HitStop = 0.06f;
+	UPROPERTY(EditDefaultsOnly) TSubclassOf<UCameraShakeBase> CameraShake;
+	UPROPERTY(EditDefaultsOnly) float ShakeScale = 1.f;
 };
 
 UCLASS()

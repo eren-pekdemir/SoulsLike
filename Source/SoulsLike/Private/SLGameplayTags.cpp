@@ -20,4 +20,6 @@ namespace SLGameplayTags
 	
 	UE_DEFINE_GAMEPLAY_TAG(State_HitReact, "State.HitReact");
 	
+	UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Hit, "GameplayCue.Hit");
+	
 }
