@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "AbilitySystemInterface.h"
+#include "GameplayTagContainer.h"
 #include "GameFramework/Character.h"
 #include "Combat/SLCombatTypes.h"
 #include "SLCharacterBase.generated.h"
@@ -76,7 +77,23 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Block") float BlockCostLight = 15.f;
 	
 	UPROPERTY(EditDefaultsOnly, Category = "Block") float BlockCostHeavy = 35.f;
-	
+
+	// Açıksa blok Stamina yerine Guard (denge) harcar: düşmanlar
+	UPROPERTY(EditDefaultsOnly, Category = "Block") bool bUseGuardBar = false;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Block") float GuardDamageLight = 15.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Block") float GuardDamageHeavy = 50.f;
+
+	// Her bloklanan darbede uygulanır; State.GuardRegenDelay vererek dolumu bir süre durdurur
+	UPROPERTY(EditDefaultsOnly, Category = "Block") TSubclassOf<UGameplayEffect> GuardRegenDelayEffect;
+
+	void ApplyEffectToSelf(TSubclassOf<UGameplayEffect> EffectClass);
+
 private:
 	FTimerHandle HitStopTimer;
+
+	// Blok kaynağını (Guard ya da Stamina) düşürür, kalan değeri döner
+	float SpendBlockResource(ESLAttackType Type);
+	void SendEventToSelf(FGameplayTag EventTag, AActor* EventInstigator);
 };

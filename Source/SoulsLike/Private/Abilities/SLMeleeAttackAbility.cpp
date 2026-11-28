@@ -150,6 +150,15 @@ void USLMeleeAttackAbility::OnWeaponHit(AActor* Target, const FHitResult& Hit)
 		TargetASC->ExecuteGameplayCue(SLGameplayTags::GameplayCue_Block, CueParams);
 		return;
 	}
+	if (Result == ESLHitResult::GuardBroken)
+	{
+		// Gard kırıldı: hasar yok, ödül sendeleme penceresi. Tam donma ve iki kat sarsıntı.
+		if (Avatar) Avatar->ApplyHitStop(Step.HitStop);
+		if (TargetChar) TargetChar->ApplyHitStop(Step.HitStop);
+		ShakePlayerCameras(BlockCameraShake, Step.ShakeScale * 2.f, { Avatar, TargetChar });
+		TargetASC->ExecuteGameplayCue(SLGameplayTags::GameplayCue_Block, CueParams);
+		return;
+	}
 
 	// 1. Hasar
 	FGameplayEffectSpecHandle Spec = MakeOutgoingGameplayEffectSpec(DamageEffect);

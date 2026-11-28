@@ -8,6 +8,8 @@ namespace SLGameplayTags
 	UE_DEFINE_GAMEPLAY_TAG(State_Window_Cancel, "State.Window.Cancel");
 	UE_DEFINE_GAMEPLAY_TAG(State_Dead, "State.Dead");
 	UE_DEFINE_GAMEPLAY_TAG(State_Blocking, "State.Blocking");
+	UE_DEFINE_GAMEPLAY_TAG(State_Staggered, "State.Staggered");
+	UE_DEFINE_GAMEPLAY_TAG(State_GuardRegenDelay, "State.GuardRegenDelay");
 
 	UE_DEFINE_GAMEPLAY_TAG(Ability_Attack, "Ability.Attack");
 	UE_DEFINE_GAMEPLAY_TAG(Ability_Dodge, "Ability.Dodge");
@@ -18,6 +20,7 @@ namespace SLGameplayTags
 	UE_DEFINE_GAMEPLAY_TAG(Event_Combo_Handoff, "Event.Combo.Handoff");
 	UE_DEFINE_GAMEPLAY_TAG(Event_HitReact, "Event.HitReact");
 	UE_DEFINE_GAMEPLAY_TAG(Event_Blocked, "Event.Blocked");
+	UE_DEFINE_GAMEPLAY_TAG(Event_Stagger, "Event.Stagger");
 	UE_DEFINE_GAMEPLAY_TAG(Event_Input_BlockReleased, "Event.Input.BlockReleased");
 
 	UE_DEFINE_GAMEPLAY_TAG(Data_Damage, "Data.Damage");

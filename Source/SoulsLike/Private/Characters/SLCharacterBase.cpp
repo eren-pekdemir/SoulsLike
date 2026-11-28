@@ -16,6 +16,8 @@
 #include "AbilitySystemBlueprintLibrary.h"
 #include "Combat/SLCombatTypes.h"
 #include "Combat/SLHitDirection.h"
+#include "Engine/Engine.h"
+#include "TimerManager.h"
 
 
 // Sets default values
@@ -74,21 +76,60 @@ ESLHitResult ASLCharacterBase::ResolveHit(AActor* Attacker, ESLAttackType Type)
 	ESLHitDirection Direction = SLCombat::GetHitDirection(this, Attacker);
 	if (Direction != ESLHitDirection::Front) return ESLHitResult::Hit;
 	
-	const float Cost = (Type == ESLAttackType::Heavy) ? BlockCostHeavy : BlockCostLight;
-	AbilitySystem->ApplyModToAttribute(USLAttributeSet::GetStaminaAttribute(), EGameplayModOp::Additive, -Cost);
-	
-	if (Attributes->GetStamina() <= 0.f)
+	const float Remaining = SpendBlockResource(Type);
+	if (Remaining <= 0.f)
 	{
-		return ESLHitResult::Hit;
+		// Gard kırıldı: sendeleme. Denge hemen dolar, sendeleme süresi zaten koruma sağlar.
+		if (bUseGuardBar)
+		{
+			AbilitySystem->SetNumericAttributeBase(USLAttributeSet::GetGuardAttribute(), Attributes->GetMaxGuard());
+		}
+		SendEventToSelf(SLGameplayTags::Event_Stagger, Attacker);
+		return ESLHitResult::GuardBroken;
 	}
-	
-	FGameplayEventData Payload;
-	UAbilitySystemBlueprintLibrary::SendGameplayEventToActor(this, SLGameplayTags::Event_Blocked, Payload);
-	
+
+	SendEventToSelf(SLGameplayTags::Event_Blocked, Attacker);
 	return ESLHitResult::Blocked;
 }
-	
-	
+
+float ASLCharacterBase::SpendBlockResource(ESLAttackType Type)
+{
+	const bool bHeavy = (Type == ESLAttackType::Heavy);
+
+	if (bUseGuardBar)
+	{
+		const float GuardDamage = bHeavy ? GuardDamageHeavy : GuardDamageLight;
+		AbilitySystem->ApplyModToAttribute(USLAttributeSet::GetGuardAttribute(), EGameplayModOp::Additive, -GuardDamage);
+		ApplyEffectToSelf(GuardRegenDelayEffect);   // vurulduğu sürece denge dolmasın
+
+		GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Cyan,
+			FString::Printf(TEXT("%s Guard %.0f"), *GetName(), Attributes->GetGuard()));
+		return Attributes->GetGuard();
+	}
+
+	const float Cost = bHeavy ? BlockCostHeavy : BlockCostLight;
+	AbilitySystem->ApplyModToAttribute(USLAttributeSet::GetStaminaAttribute(), EGameplayModOp::Additive, -Cost);
+	return Attributes->GetStamina();
+}
+
+void ASLCharacterBase::SendEventToSelf(FGameplayTag EventTag, AActor* EventInstigator)
+{
+	// Instigator, tepki montajının yönünü seçmek için gerekli
+	FGameplayEventData Payload;
+	Payload.Instigator = EventInstigator;
+	UAbilitySystemBlueprintLibrary::SendGameplayEventToActor(this, EventTag, Payload);
+}
+
+void ASLCharacterBase::ApplyEffectToSelf(TSubclassOf<UGameplayEffect> EffectClass)
+{
+	if (!EffectClass) return;
+
+	const FGameplayEffectSpecHandle Spec = AbilitySystem->MakeOutgoingSpec(EffectClass, 1.f, AbilitySystem->MakeEffectContext());
+	if (Spec.IsValid())
+	{
+		AbilitySystem->ApplyGameplayEffectSpecToSelf(*Spec.Data.Get());
+	}
+}
 
 // Called when the game starts or when spawned
 void ASLCharacterBase::BeginPlay()
@@ -104,16 +145,8 @@ void ASLCharacterBase::BeginPlay()
 	
 	for (const TSubclassOf<UGameplayEffect>& EffectClass : StartupEffects)
 	{
-		if (!EffectClass) continue;
-
-		const FGameplayEffectSpecHandle Spec = AbilitySystem->MakeOutgoingSpec(EffectClass, 1.f, AbilitySystem->MakeEffectContext());
-		if (Spec.IsValid())
-		{
-			AbilitySystem->ApplyGameplayEffectSpecToSelf(*Spec.Data.Get());
-		}
+		ApplyEffectToSelf(EffectClass);
 	}
-	
-	
 }
 
 UAbilitySystemComponent* ASLCharacterBase::GetAbilitySystemComponent() const

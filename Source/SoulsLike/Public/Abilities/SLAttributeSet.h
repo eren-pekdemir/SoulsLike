@@ -38,5 +38,12 @@ public:
 	FGameplayAttributeData MaxStamina;
 	ATTRIBUTE_ACCESSORS_BASIC(USLAttributeSet, MaxStamina)
 
-	// MaxHealth, Stamina, MaxStamina: aynı iki satırlık kalıp
+	// Denge (gard): yalnızca bUseGuardBar açık karakterler kullanır (düşmanlar)
+	UPROPERTY(BlueprintReadOnly, Category = "Guard")
+	FGameplayAttributeData Guard;
+	ATTRIBUTE_ACCESSORS_BASIC(USLAttributeSet, Guard)
+
+	UPROPERTY(BlueprintReadOnly, Category = "Guard")
+	FGameplayAttributeData MaxGuard;
+	ATTRIBUTE_ACCESSORS_BASIC(USLAttributeSet, MaxGuard)
 };
