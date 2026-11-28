@@ -14,6 +14,7 @@
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "AbilitySystemBlueprintLibrary.h"
+#include "Combat/SLCombatTypes.h"
 #include "Combat/SLHitDirection.h"
 
 
@@ -65,6 +66,29 @@ void ASLCharacterBase::ApplyHitStop(float Duration)
 		FTimerDelegate::CreateWeakLambda(this, [this]() { CustomTimeDilation = 1.f; }),
 		Duration, false);
 }
+
+ESLHitResult ASLCharacterBase::ResolveHit(AActor* Attacker, ESLAttackType Type)
+{
+	if (!GetAbilitySystemComponent()->HasMatchingGameplayTag(SLGameplayTags::State_Blocking)) return  ESLHitResult::Hit;
+	
+	ESLHitDirection Direction = SLCombat::GetHitDirection(this, Attacker);
+	if (Direction != ESLHitDirection::Front) return ESLHitResult::Hit;
+	
+	const float Cost = (Type == ESLAttackType::Heavy) ? BlockCostHeavy : BlockCostLight;
+	AbilitySystem->ApplyModToAttribute(USLAttributeSet::GetStaminaAttribute(), EGameplayModOp::Additive, -Cost);
+	
+	if (Attributes->GetStamina() <= 0.f)
+	{
+		return ESLHitResult::Hit;
+	}
+	
+	FGameplayEventData Payload;
+	UAbilitySystemBlueprintLibrary::SendGameplayEventToActor(this, SLGameplayTags::Event_Blocked, Payload);
+	
+	return ESLHitResult::Blocked;
+}
+	
+	
 
 // Called when the game starts or when spawned
 void ASLCharacterBase::BeginPlay()

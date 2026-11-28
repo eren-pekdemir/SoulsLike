@@ -11,6 +11,7 @@
 #include "Abilities/Tasks/AbilityTask_WaitGameplayEvent.h"
 #include "Characters/SLCharacterBase.h"
 #include "Combat/SLCombatComponent.h"
+#include "Camera/CameraShakeBase.h"
 #include "GameFramework/PlayerController.h"
 
 USLMeleeAttackAbility::USLMeleeAttackAbility()
@@ -128,6 +129,27 @@ void USLMeleeAttackAbility::OnWeaponHit(AActor* Target, const FHitResult& Hit)
 
 	if (!Steps.IsValidIndex(ComboIndex)) return;
 	const FSLAttackStep& Step = Steps[ComboIndex];
+	
+	ASLCharacterBase* Avatar = Cast<ASLCharacterBase>(GetAvatarActorFromActorInfo());
+	ASLCharacterBase* TargetChar = Cast<ASLCharacterBase>(Target);
+
+	FGameplayCueParameters CueParams;
+	CueParams.Location = Hit.ImpactPoint;
+	CueParams.Normal = Hit.ImpactNormal;
+	CueParams.Instigator = GetAvatarActorFromActorInfo();
+
+	// 0. Sonuca vurulan taraf karar verir (blok, ileride parry ve gard kırılması)
+	const ESLHitResult Result = TargetChar ? TargetChar->ResolveHit(Avatar, AttackType) : ESLHitResult::Hit;
+	if (Result == ESLHitResult::Blocked)
+	{
+		// Hasar yok: kısa donma, sert metal sarsıntısı, kıvılcım
+		const float BlockStop = Step.HitStop * BlockHitStopScale;
+		if (Avatar) Avatar->ApplyHitStop(BlockStop);
+		if (TargetChar) TargetChar->ApplyHitStop(BlockStop);
+		ShakePlayerCameras(BlockCameraShake, Step.ShakeScale, { Avatar, TargetChar });
+		TargetASC->ExecuteGameplayCue(SLGameplayTags::GameplayCue_Block, CueParams);
+		return;
+	}
 
 	// 1. Hasar
 	FGameplayEffectSpecHandle Spec = MakeOutgoingGameplayEffectSpec(DamageEffect);
@@ -135,30 +157,30 @@ void USLMeleeAttackAbility::OnWeaponHit(AActor* Target, const FHitResult& Hit)
 	GetAbilitySystemComponentFromActorInfo()->ApplyGameplayEffectSpecToTarget(*Spec.Data.Get(), TargetASC);
 
 	// 2. Hitstop: saldıran da vurulan da bir an donar
-	ASLCharacterBase* Avatar = Cast<ASLCharacterBase>(GetAvatarActorFromActorInfo());
-	ASLCharacterBase* TargetChar = Cast<ASLCharacterBase>(Target);
 	if (Avatar) Avatar->ApplyHitStop(Step.HitStop);
 	if (TargetChar) TargetChar->ApplyHitStop(Step.HitStop);
 
-	// 3. Kamera: vuran ya da vurulan oyuncuysa onun kamerası sarsılır (yapay zekâda controller oyuncu değildir)
-	if (Step.CameraShake)
-	{
-		for (const ASLCharacterBase* Character : { Avatar, TargetChar })
-		{
-			if (!Character) continue;
-			if (APlayerController* PC = Cast<APlayerController>(Character->GetController()))
-			{
-				PC->ClientStartCameraShake(Step.CameraShake, Step.ShakeScale);
-			}
-		}
-	}
+	// 3. Kamera sarsıntısı
+	ShakePlayerCameras(Step.CameraShake, Step.ShakeScale, { Avatar, TargetChar });
 
 	// 4. Ses ve kıvılcım: GCN_Hit çarpma noktasında çalışır
-	FGameplayCueParameters CueParams;
-	CueParams.Location = Hit.ImpactPoint;
-	CueParams.Normal = Hit.ImpactNormal;
-	CueParams.Instigator = GetAvatarActorFromActorInfo();
 	TargetASC->ExecuteGameplayCue(SLGameplayTags::GameplayCue_Hit, CueParams);
-	
+
+}
+
+void USLMeleeAttackAbility::ShakePlayerCameras(TSubclassOf<UCameraShakeBase> Shake, float Scale,
+	std::initializer_list<const ASLCharacterBase*> Characters)
+{
+	if (!Shake) return;
+
+	// Vuran ya da vurulan oyuncuysa onun kamerası sarsılır (yapay zekâda controller oyuncu değildir)
+	for (const ASLCharacterBase* Character : Characters)
+	{
+		if (!Character) continue;
+		if (APlayerController* PC = Cast<APlayerController>(Character->GetController()))
+		{
+			PC->ClientStartCameraShake(Shake, Scale);
+		}
+	}
 }
 

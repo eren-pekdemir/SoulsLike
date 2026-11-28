@@ -23,5 +23,9 @@ protected:
 	FVector GetLockOnLocation() const override;
 	
 	bool IsLockOnAllowed() const override;
-	
+
+	// Yapay zekâ gelene kadar test için: düşman oyun başında bloğa girer ve hiç bırakmaz
+	UPROPERTY(EditAnywhere, Category = "Debug")
+	bool bDebugAlwaysBlock = false;
+
 };

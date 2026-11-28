@@ -7,19 +7,24 @@ namespace SLGameplayTags
 	UE_DEFINE_GAMEPLAY_TAG(State_Invulnerable, "State.Invulnerable");
 	UE_DEFINE_GAMEPLAY_TAG(State_Window_Cancel, "State.Window.Cancel");
 	UE_DEFINE_GAMEPLAY_TAG(State_Dead, "State.Dead");
+	UE_DEFINE_GAMEPLAY_TAG(State_Blocking, "State.Blocking");
 
 	UE_DEFINE_GAMEPLAY_TAG(Ability_Attack, "Ability.Attack");
 	UE_DEFINE_GAMEPLAY_TAG(Ability_Dodge, "Ability.Dodge");
+	UE_DEFINE_GAMEPLAY_TAG(Ability_Block, "Ability.Block");
 
 	UE_DEFINE_GAMEPLAY_TAG(Event_Input_LightAttack, "Event.Input.LightAttack");
 	UE_DEFINE_GAMEPLAY_TAG(Event_Input_HeavyAttack, "Event.Input.HeavyAttack");
 	UE_DEFINE_GAMEPLAY_TAG(Event_Combo_Handoff, "Event.Combo.Handoff");
 	UE_DEFINE_GAMEPLAY_TAG(Event_HitReact, "Event.HitReact");
+	UE_DEFINE_GAMEPLAY_TAG(Event_Blocked, "Event.Blocked");
+	UE_DEFINE_GAMEPLAY_TAG(Event_Input_BlockReleased, "Event.Input.BlockReleased");
 
 	UE_DEFINE_GAMEPLAY_TAG(Data_Damage, "Data.Damage");
 	
 	UE_DEFINE_GAMEPLAY_TAG(State_HitReact, "State.HitReact");
 	
 	UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Hit, "GameplayCue.Hit");
+	UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Block, "GameplayCue.Block");
 	
 }

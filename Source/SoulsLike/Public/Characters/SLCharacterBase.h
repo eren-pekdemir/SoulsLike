@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "AbilitySystemInterface.h"
 #include "GameFramework/Character.h"
+#include "Combat/SLCombatTypes.h"
 #include "SLCharacterBase.generated.h"
 
 
@@ -30,6 +31,8 @@ public:
 	bool IsDead() const;
 	
 	void ApplyHitStop(float Duration);
+	
+	ESLHitResult ResolveHit(AActor* Attacker, ESLAttackType Type);
 
 protected:
 	// Called when the game starts or when spawned
@@ -70,6 +73,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Death")
 	TArray<TObjectPtr<UAnimMontage>> DeathRightMontages;
 
+	UPROPERTY(EditDefaultsOnly, Category = "Block") float BlockCostLight = 15.f;
+	
+	UPROPERTY(EditDefaultsOnly, Category = "Block") float BlockCostHeavy = 35.f;
+	
 private:
 	FTimerHandle HitStopTimer;
 };

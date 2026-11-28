@@ -81,12 +81,20 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Attack")
 	TSubclassOf<UGameplayAbility> DodgeAbility;
 
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> BlockAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Attack")
+	TSubclassOf<UGameplayAbility> BlockAbility;
+
 	void Move(const FInputActionValue& Value);
 	void Look(const FInputActionValue& Value);
 	void LockOn(const FInputActionValue& Value);
 	void LightAttack(const FInputActionValue& Value);
 	void HeavyAttack(const FInputActionValue& Value);
 	void Dodge(const FInputActionValue& Value);
+	void BlockStarted(const FInputActionValue& Value);
+	void BlockReleased(const FInputActionValue& Value);
 
 	void HandleLockOnChanged(AActor* NewTarget);
 

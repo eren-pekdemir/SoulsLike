@@ -3,6 +3,9 @@
 
 #include "Public/Characters/SLEnemyCharacter.h"
 
+#include "AbilitySystemComponent.h"
+#include "SLGameplayTags.h"
+
 
 // Sets default values
 ASLEnemyCharacter::ASLEnemyCharacter()
@@ -15,7 +18,13 @@ ASLEnemyCharacter::ASLEnemyCharacter()
 void ASLEnemyCharacter::BeginPlay()
 {
 	Super::BeginPlay();
-	
+
+	if (bDebugAlwaysBlock)
+	{
+		// GA_Block, StartupAbilities listesinde ve Asset Tags'te Ability.Block olmalı
+		GetAbilitySystemComponent()->TryActivateAbilitiesByTag(
+			FGameplayTagContainer(SLGameplayTags::Ability_Block));
+	}
 }
 
 FVector ASLEnemyCharacter::GetLockOnLocation() const

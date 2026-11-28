@@ -103,6 +103,8 @@ void ASLPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 		EIC->BindAction(LightAttackAction, ETriggerEvent::Started, this, &ASLPlayerCharacter::LightAttack);
 		EIC->BindAction(HeavyAttackAction, ETriggerEvent::Started, this, &ASLPlayerCharacter::HeavyAttack);
 		EIC->BindAction(DodgeAction, ETriggerEvent::Started, this, &ASLPlayerCharacter::Dodge);
+		EIC->BindAction(BlockAction, ETriggerEvent::Started, this, &ASLPlayerCharacter::BlockStarted);
+		EIC->BindAction(BlockAction, ETriggerEvent::Completed, this, &ASLPlayerCharacter::BlockReleased);
 	}
 }
 
@@ -151,6 +153,19 @@ void ASLPlayerCharacter::HeavyAttack(const FInputActionValue& Value)
 void ASLPlayerCharacter::Dodge(const FInputActionValue& Value)
 {
 	TryActivateOrBuffer(DodgeAbility);
+}
+
+void ASLPlayerCharacter::BlockStarted(const FInputActionValue& Value)
+{
+	// Blok basılı tutulan bir eylem: tampona alınmaz, ya şimdi başlar ya hiç
+	GetAbilitySystemComponent()->TryActivateAbilityByClass(BlockAbility);
+}
+
+void ASLPlayerCharacter::BlockReleased(const FInputActionValue& Value)
+{
+	// GA_Block bunu dinler ve montajın "End" bölümüne atlar
+	UAbilitySystemBlueprintLibrary::SendGameplayEventToActor(
+		this, SLGameplayTags::Event_Input_BlockReleased, FGameplayEventData());
 }
 
 void ASLPlayerCharacter::HandleLockOnChanged(AActor* NewTarget)

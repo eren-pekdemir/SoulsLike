@@ -40,7 +40,7 @@ private:
 	float TraceRadius = 8.f;
 
 	UPROPERTY(EditAnywhere, Category = "Trace")
-	bool bDrawDebug = true;
+	bool bDrawDebug = false;   // Kılıç izini görmek için BP'de aç
 
 	bool bTracing = false;
 	TArray<FVector> PreviousPoints;
