@@ -9,10 +9,24 @@
 #include "Abilities/SLAttributeSet.h"
 #include "Abilities/Tasks/AbilityTask_PlayMontageAndWait.h"
 #include "Abilities/Tasks/AbilityTask_WaitGameplayEvent.h"
+#include "Abilities/SLFinisherAbility.h"
 #include "Characters/SLCharacterBase.h"
 #include "Combat/SLCombatComponent.h"
 #include "Camera/CameraShakeBase.h"
 #include "GameFramework/PlayerController.h"
+#include "MotionWarpingComponent.h"
+#include "DrawDebugHelpers.h"
+#include "Engine/Engine.h"
+#include "HAL/IConsoleManager.h"
+
+namespace
+{
+	// Mıknatısı görmek için konsola: SL.Magnet.Debug 1
+	// Yeşil küre = seçilen hedef, mavi küre = karakterin varacağı nokta, mesaj = mesafe
+	TAutoConsoleVariable<int32> CVarMagnetDebug(
+		TEXT("SL.Magnet.Debug"), 0,
+		TEXT("Saldırı mıknatısının hedefini ve warp noktasını çiz (1 = açık)."));
+}
 
 USLMeleeAttackAbility::USLMeleeAttackAbility()
 {
@@ -24,6 +38,12 @@ void USLMeleeAttackAbility::ActivateAbility(const FGameplayAbilitySpecHandle Han
 	const FGameplayEventData* TriggerEventData)
 {
 	Super::ActivateAbility(Handle, ActorInfo, ActivationInfo, TriggerEventData);
+
+	// Kural 1: önünde yerde yatan düşman varsa ağır saldırı yerine yer bitiricisi
+	if (AttackType == ESLAttackType::Heavy && TryGroundFinisher())
+	{
+		return;
+	}
 
 	if (Steps.IsEmpty() || !CommitAbility(Handle, ActorInfo, ActivationInfo))
 	{
@@ -88,6 +108,8 @@ void USLMeleeAttackAbility::PlayStep(int32 Index)
 		MontageTask->EndTask();
 	}
 
+	UpdateWarpTarget(Steps[Index]);
+
 	MontageTask = UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(this, NAME_None, Steps[Index].Montage);
 	MontageTask->OnCompleted.AddDynamic(this, &USLMeleeAttackAbility::OnMontageFinished);
 	MontageTask->OnBlendOut.AddDynamic(this, &USLMeleeAttackAbility::OnMontageFinished);
@@ -138,6 +160,13 @@ void USLMeleeAttackAbility::OnWeaponHit(AActor* Target, const FHitResult& Hit)
 	CueParams.Normal = Hit.ImpactNormal;
 	CueParams.Instigator = GetAvatarActorFromActorInfo();
 
+	// Kural 2: öldürücü vuruş bitiriciye dönüşür (bloklanan vuruş hasar vermez, öldüremez)
+	if (TargetChar && !TargetChar->IsBlockingAgainst(Avatar) && Step.Damage >= TargetChar->GetHealth()
+		&& TryLethalFinisher(TargetChar))
+	{
+		return;
+	}
+
 	// 0. Sonuca vurulan taraf karar verir (blok, ileride parry ve gard kırılması)
 	const ESLHitResult Result = TargetChar ? TargetChar->ResolveHit(Avatar, AttackType) : ESLHitResult::Hit;
 	if (Result == ESLHitResult::Blocked)
@@ -156,7 +185,9 @@ void USLMeleeAttackAbility::OnWeaponHit(AActor* Target, const FHitResult& Hit)
 		if (Avatar) Avatar->ApplyHitStop(Step.HitStop);
 		if (TargetChar) TargetChar->ApplyHitStop(Step.HitStop);
 		ShakePlayerCameras(BlockCameraShake, Step.ShakeScale * 2.f, { Avatar, TargetChar });
+		// Metal çarpışması (kıvılcım) + gardın kırıldığını anlatan ağır darbe sesi üst üste
 		TargetASC->ExecuteGameplayCue(SLGameplayTags::GameplayCue_Block, CueParams);
+		TargetASC->ExecuteGameplayCue(SLGameplayTags::GameplayCue_GuardBreak, CueParams);
 		return;
 	}
 
@@ -193,3 +224,75 @@ void USLMeleeAttackAbility::ShakePlayerCameras(TSubclassOf<UCameraShakeBase> Sha
 	}
 }
 
+bool USLMeleeAttackAbility::TryGroundFinisher()
+{
+	UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo();
+	AActor* Avatar = GetAvatarActorFromActorInfo();
+	const USLFinisherAbility* Finisher = USLFinisherAbility::FindOn(ASC);
+	AActor* Victim = Finisher ? Finisher->FindGroundTarget(Avatar) : nullptr;
+	if (!Victim) return false;
+
+	// Önce bu saldırıyı kapat, sonra bitiriciyi başlat (maliyet ödenmedi)
+	EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, true);
+	USLFinisherAbility::Trigger(ASC, Avatar, Victim);
+	return true;
+}
+
+bool USLMeleeAttackAbility::TryLethalFinisher(ASLCharacterBase* Victim)
+{
+	UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo();
+	AActor* Avatar = GetAvatarActorFromActorInfo();
+	const USLFinisherAbility* Finisher = USLFinisherAbility::FindOn(ASC);
+	if (!Finisher || !Finisher->HasEntryFor(Victim->GetFinisherPose())) return false;
+	if (!Finisher->RollLethalFinisher(Avatar, Victim, AttackType == ESLAttackType::Heavy)) return false;
+
+	// Bitirici bu saldırıyı Ability.Attack üzerinden keser; başlamazsa normal vuruş devam eder
+	return USLFinisherAbility::Trigger(ASC, Avatar, Victim);
+}
+
+void USLMeleeAttackAbility::UpdateWarpTarget(const FSLAttackStep& Step) const
+{
+	ASLCharacterBase* Avatar = Cast<ASLCharacterBase>(GetAvatarActorFromActorInfo());
+	UMotionWarpingComponent* Warping = Avatar ? Avatar->GetMotionWarping() : nullptr;
+	if (!Warping) return;
+
+	const AActor* Target = Avatar->FindMeleeTarget(MagnetRange, MagnetMaxAngle);
+	const bool bDebug = CVarMagnetDebug.GetValueOnGameThread() > 0;
+	if (!Target)
+	{
+		if (bDebug)
+		{
+			GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Orange,
+				FString::Printf(TEXT("Miknatis: hedef yok (menzil %.0f, aci %.0f)"), MagnetRange, MagnetMaxAngle));
+		}
+		// Hedef yok: montajdaki warp penceresi boşa düşer, saldırı kendi kök hareketiyle oynar
+		Warping->RemoveWarpTarget(WarpTargetName);
+		return;
+	}
+
+	FVector ToTarget = Target->GetActorLocation() - Avatar->GetActorLocation();
+	ToTarget.Z = 0.f;
+	const float Dist = ToTarget.Size();
+	const FVector Dir = Dist > KINDA_SMALL_NUMBER ? ToTarget / Dist : Avatar->GetActorForwardVector();
+
+	// Hedefin kılıç menzili kadar önüne: içinden geçmez, ıskalamaz.
+	// Zaten daha yakınsa geri itmeyelim, yerinde dönsün. Nokta karakterin tam üstünde olursa
+	// "Facing" dönüşü yön bulamaz (yüz başka yere bakar), o yüzden hedefe doğru birkaç cm ileri koy.
+	constexpr float InPlaceNudge = 5.f;
+	const FVector Location = Dist > Step.WarpStopDistance
+		? Target->GetActorLocation() - Dir * Step.WarpStopDistance
+		: Avatar->GetActorLocation() + Dir * InPlaceNudge;
+
+	const FVector WarpLocation(Location.X, Location.Y, Avatar->GetActorLocation().Z);
+	Warping->AddOrUpdateWarpTargetFromLocationAndRotation(WarpTargetName, WarpLocation, Dir.Rotation());
+
+	if (bDebug)
+	{
+		DrawDebugSphere(Avatar->GetWorld(), Target->GetActorLocation(), 40.f, 12, FColor::Green, false, 1.5f);
+		DrawDebugSphere(Avatar->GetWorld(), WarpLocation, 25.f, 12, FColor::Blue, false, 1.5f);
+		DrawDebugLine(Avatar->GetWorld(), Avatar->GetActorLocation(), WarpLocation, FColor::Blue, false, 1.5f, 0, 2.f);
+		GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Green,
+			FString::Printf(TEXT("Miknatis: %s, mesafe %.0f, gidilecek %.0f"), *Target->GetName(), Dist,
+				FVector::Dist2D(Avatar->GetActorLocation(), WarpLocation)));
+	}
+}

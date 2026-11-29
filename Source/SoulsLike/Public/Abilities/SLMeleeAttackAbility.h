@@ -25,6 +25,9 @@ struct FSLAttackStep
 	UPROPERTY(EditDefaultsOnly) float HitStop = 0.06f;
 	UPROPERTY(EditDefaultsOnly) TSubclassOf<UCameraShakeBase> CameraShake;
 	UPROPERTY(EditDefaultsOnly) float ShakeScale = 1.f;
+
+	// Mıknatıs: bu adım hedefin bu kadar önünde durur (cm, kılıç menzili)
+	UPROPERTY(EditDefaultsOnly, Category = "Magnetism") float WarpStopDistance = 110.f;
 };
 
 UCLASS()
@@ -63,7 +66,23 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Attack|Block", meta = (ClampMin = "0", ClampMax = "2"))
 	float BlockHitStopScale = 0.5f;
 
+	// --- Saldırı mıknatısı (Motion Warping) ---
+	// Montajdaki "Motion Warping" penceresinin Warp Target Name'i bununla aynı olmalı
+	UPROPERTY(EditDefaultsOnly, Category = "Attack|Magnetism")
+	FName WarpTargetName = TEXT("AttackTarget");
+
+	// Bu menzildeki hedefe yönelir (cm). Daha uzaktaysa saldırı normal oynar.
+	UPROPERTY(EditDefaultsOnly, Category = "Attack|Magnetism", meta = (ClampMin = "0"))
+	float MagnetRange = 500.f;
+
+	// Hareket yönünden en fazla bu kadar sapan hedef seçilir (derece)
+	UPROPERTY(EditDefaultsOnly, Category = "Attack|Magnetism", meta = (ClampMin = "0", ClampMax = "180"))
+	float MagnetMaxAngle = 90.f;
+
 private:
+	// Her adım başlarken hedefe göre warp noktasını günceller (hedef yoksa siler)
+	void UpdateWarpTarget(const FSLAttackStep& Step) const;
+
 	UPROPERTY(EditDefaultsOnly, Category = "Attack")
 	FGameplayTag ComboInputTag;
 	
@@ -73,6 +92,10 @@ private:
 	UFUNCTION() void OnHandoff(FGameplayEventData Payload);
 	UFUNCTION() void OnMontageFinished();
 	void OnWeaponHit(AActor* Target, const FHitResult& Hit);
+
+	// Bitirici kuralları: başlattıysa true
+	bool TryGroundFinisher();
+	bool TryLethalFinisher(ASLCharacterBase* Victim);
 	static void ShakePlayerCameras(TSubclassOf<UCameraShakeBase> Shake, float Scale,
 		std::initializer_list<const ASLCharacterBase*> Characters);
 	FDelegateHandle WeaponHitHandle;

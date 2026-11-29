@@ -21,6 +21,7 @@ bool USLGameplayAbility::CanActivateAbility(const FGameplayAbilitySpecHandle Han
 	BusyTags.AddTag(SLGameplayTags::State_Dodging);
 	BusyTags.AddTag(SLGameplayTags::State_HitReact);
 	BusyTags.AddTag(SLGameplayTags::State_Staggered);
+	BusyTags.AddTag(SLGameplayTags::State_Down);
 
 	const bool bBusy = ASC->HasAnyMatchingGameplayTags(BusyTags);
 

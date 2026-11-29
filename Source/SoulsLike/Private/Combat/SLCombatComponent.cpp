@@ -45,6 +45,20 @@ void USLCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	}
 }
 
+bool USLCombatComponent::GetBladePoint(float Alpha, FVector& OutPoint, FVector& OutBladeDirection) const
+{
+	const ASLCharacterBase* Character = Cast<ASLCharacterBase>(GetOwner());
+	const UStaticMeshComponent* WeaponMesh = Character ? Character->GetWeaponMesh() : nullptr;
+	if (!WeaponMesh) return false;
+
+	const FTransform WeaponTransform = WeaponMesh->GetComponentTransform();
+	const FVector Start = WeaponTransform.TransformPosition(BladeStart);
+	const FVector End = WeaponTransform.TransformPosition(BladeEnd);
+	OutPoint = FMath::Lerp(Start, End, FMath::Clamp(Alpha, 0.f, 1.f));
+	OutBladeDirection = (End - Start).GetSafeNormal();
+	return true;
+}
+
 void USLCombatComponent::CaptureBladePoints(TArray<FVector>& OutPoints) const
 {
 	OutPoints.Reset();

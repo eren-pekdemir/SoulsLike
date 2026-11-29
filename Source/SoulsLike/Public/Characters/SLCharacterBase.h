@@ -14,6 +14,7 @@ class USLAttributeSet;
 class UGameplayAbility;
 class UGameplayEffect;
 class USLCombatComponent;
+class UMotionWarpingComponent;
 
 UCLASS(Abstract)
 class SOULSLIKE_API ASLCharacterBase : public ACharacter, public IAbilitySystemInterface
@@ -30,10 +31,27 @@ public:
 	
 	virtual void HandleDamage(float Damage, AActor* DamageInstigator);
 	bool IsDead() const;
+
+	// Bitirici: can ne olursa olsun ölür, verilen montajla
+	void DieByFinisher(AActor* Killer, UAnimMontage* VictimMontage);
+
+	// Bitirici uygulanırsa hangi tür olur: yerde = Lying, ayakta = Standing, ölü = None
+	ESLFinisherPose GetFinisherPose() const;
+
+	// Bu saldırgandan gelen vuruşu önden blokluyor mu (gard kırılsa bile hasar geçmez)
+	bool IsBlockingAgainst(const AActor* Attacker) const;
+
+	float GetHealth() const;
 	
 	void ApplyHitStop(float Duration);
 	
 	ESLHitResult ResolveHit(AActor* Attacker, ESLAttackType Type);
+
+	UMotionWarpingComponent* GetMotionWarping() const { return MotionWarping; }
+
+	// Saldırı mıknatısı: bu saldırının yöneleceği hedef (menzil cm, en fazla açı derece). Yoksa nullptr.
+	// Oyuncu: kilitli hedef ya da hareket yönündeki düşman. Yapay zekâ ileride kendi hedefini verecek.
+	virtual AActor* FindMeleeTarget(float Range, float MaxAngleDegrees) const { return nullptr; }
 
 protected:
 	// Called when the game starts or when spawned
@@ -58,8 +76,13 @@ protected:
 	
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<USLCombatComponent> Combat;
+
+	// Saldırıların kök hareketini hedefe büker (montajdaki Motion Warping penceresi)
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
+	TObjectPtr<UMotionWarpingComponent> MotionWarping;
 	
-	virtual void Die(AActor* Killer);
+	// OverrideMontage verilirse yönlü ölüm montajı yerine o oynar (bitirici)
+	virtual void Die(AActor* Killer, UAnimMontage* OverrideMontage = nullptr);
 	
 	// Ölüm montajları, saldıranın yönüne göre ("Önde" = saldıran karşıda)
 	UPROPERTY(EditDefaultsOnly, Category = "Death")
@@ -85,13 +108,31 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Block") float GuardDamageHeavy = 50.f;
 
-	// Her bloklanan darbede uygulanır; State.GuardRegenDelay vererek dolumu bir süre durdurur
-	UPROPERTY(EditDefaultsOnly, Category = "Block") TSubclassOf<UGameplayEffect> GuardRegenDelayEffect;
+	// Son bloklanan darbeden bu kadar saniye sonra denge dolmaya başlar
+	UPROPERTY(EditDefaultsOnly, Category = "Block", meta = (ClampMin = "0")) float GuardRegenDelay = 3.f;
+
+	// Saniyede dolan denge
+	UPROPERTY(EditDefaultsOnly, Category = "Block", meta = (ClampMin = "0")) float GuardRegenRate = 20.f;
+
+	// Gard kırılınca bu kadar saniye savunmasız kalır (State.Staggered). Animasyondan bağımsız:
+	// sendeleme animasyonu bitse de karakter bu süre boyunca saldıramaz ve bloklayamaz.
+	UPROPERTY(EditDefaultsOnly, Category = "Block", meta = (ClampMin = "0")) float StaggerDuration = 1.5f;
+
 
 	void ApplyEffectToSelf(TSubclassOf<UGameplayEffect> EffectClass);
 
 private:
 	FTimerHandle HitStopTimer;
+
+	// Denge dolumu: GE yerine düz bir zamanlayıcı, vurulma anı zaman damgasıyla
+	FTimerHandle GuardRegenTimer;
+	float LastGuardHitTime = -1000.f;
+	static constexpr float GuardRegenInterval = 0.1f;
+	void TickGuardRegen();
+
+	FTimerHandle StaggerTimer;
+	void BeginStaggerWindow();
+	void EndStaggerWindow();
 
 	// Blok kaynağını (Guard ya da Stamina) düşürür, kalan değeri döner
 	float SpendBlockResource(ESLAttackType Type);

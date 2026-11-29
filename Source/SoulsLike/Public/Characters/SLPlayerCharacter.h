@@ -24,6 +24,8 @@ public:
 	
 	bool IsStrafing() const override;
 
+	virtual AActor* FindMeleeTarget(float Range, float MaxAngleDegrees) const override;
+
 protected:
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;

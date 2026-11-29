@@ -15,6 +15,7 @@ namespace SLGameplayTags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Dead);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Blocking);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Staggered);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Down);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_GuardRegenDelay);
 	
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_HitReact);
@@ -23,6 +24,9 @@ namespace SLGameplayTags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Attack);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Dodge);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Block);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Stagger);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Knockdown);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Finisher);
 
 	// Olaylar
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Input_LightAttack);
@@ -31,6 +35,8 @@ namespace SLGameplayTags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_HitReact);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Blocked);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Stagger);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Knockdown);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Finisher);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Input_BlockReleased);
 
 	// Veri: hasar miktarını effect'e taşımak için (SetByCaller)
@@ -38,4 +44,5 @@ namespace SLGameplayTags
 	
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(GameplayCue_Hit);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(GameplayCue_Block);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(GameplayCue_GuardBreak);
 }

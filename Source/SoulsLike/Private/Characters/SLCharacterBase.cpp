@@ -16,7 +16,9 @@
 #include "AbilitySystemBlueprintLibrary.h"
 #include "Combat/SLCombatTypes.h"
 #include "Combat/SLHitDirection.h"
+#include "MotionWarpingComponent.h"
 #include "Engine/Engine.h"
+#include "Engine/World.h"
 #include "TimerManager.h"
 
 
@@ -34,6 +36,8 @@ ASLCharacterBase::ASLCharacterBase()
 	Attributes = CreateDefaultSubobject<USLAttributeSet>(TEXT("Attributes"));
 	
 	Combat = CreateDefaultSubobject<USLCombatComponent>(TEXT("Combat"));
+
+	MotionWarping = CreateDefaultSubobject<UMotionWarpingComponent>(TEXT("MotionWarping"));
 }
 
 void ASLCharacterBase::HandleDamage(float Damage, AActor* DamageInstigator)
@@ -45,6 +49,12 @@ void ASLCharacterBase::HandleDamage(float Damage, AActor* DamageInstigator)
 		if (!IsDead()) Die(DamageInstigator);
 		return;   // ölen karaktere sarsılma event'i gitmesin
 	}
+
+	// Sendeleyen ya da yerde yatan karakter zaten savunmasız: küçük sarsılma onu kesmesin
+	FGameplayTagContainer NoReactTags;
+	NoReactTags.AddTag(SLGameplayTags::State_Staggered);
+	NoReactTags.AddTag(SLGameplayTags::State_Down);
+	if (AbilitySystem->HasAnyMatchingGameplayTags(NoReactTags)) return;
 
 	// GA_HitReact bu event'le kendiliğinden başlar (yeteneğin trigger'ı)
 	FGameplayEventData Payload;
@@ -71,10 +81,15 @@ void ASLCharacterBase::ApplyHitStop(float Duration)
 
 ESLHitResult ASLCharacterBase::ResolveHit(AActor* Attacker, ESLAttackType Type)
 {
-	if (!GetAbilitySystemComponent()->HasMatchingGameplayTag(SLGameplayTags::State_Blocking)) return  ESLHitResult::Hit;
-	
-	ESLHitDirection Direction = SLCombat::GetHitDirection(this, Attacker);
-	if (Direction != ESLHitDirection::Front) return ESLHitResult::Hit;
+	// Sendeleyene ağır vuruş: yere düşer. Hasar yine normal uygulanır.
+	if (Type == ESLAttackType::Heavy && AbilitySystem->HasMatchingGameplayTag(SLGameplayTags::State_Staggered))
+	{
+		EndStaggerWindow();   // yerde yatma kendi State.Down'ını verir
+		SendEventToSelf(SLGameplayTags::Event_Knockdown, Attacker);
+		return ESLHitResult::Knockdown;
+	}
+
+	if (!IsBlockingAgainst(Attacker)) return ESLHitResult::Hit;
 	
 	const float Remaining = SpendBlockResource(Type);
 	if (Remaining <= 0.f)
@@ -84,12 +99,26 @@ ESLHitResult ASLCharacterBase::ResolveHit(AActor* Attacker, ESLAttackType Type)
 		{
 			AbilitySystem->SetNumericAttributeBase(USLAttributeSet::GetGuardAttribute(), Attributes->GetMaxGuard());
 		}
+		BeginStaggerWindow();
 		SendEventToSelf(SLGameplayTags::Event_Stagger, Attacker);
 		return ESLHitResult::GuardBroken;
 	}
 
 	SendEventToSelf(SLGameplayTags::Event_Blocked, Attacker);
 	return ESLHitResult::Blocked;
+}
+
+void ASLCharacterBase::BeginStaggerWindow()
+{
+	// Sayaç değil sabit 1: pencere tekrar açılırsa süre baştan başlar, tag birikmez
+	AbilitySystem->SetLooseGameplayTagCount(SLGameplayTags::State_Staggered, 1);
+	GetWorldTimerManager().SetTimer(StaggerTimer, this, &ASLCharacterBase::EndStaggerWindow, StaggerDuration, false);
+}
+
+void ASLCharacterBase::EndStaggerWindow()
+{
+	GetWorldTimerManager().ClearTimer(StaggerTimer);
+	AbilitySystem->SetLooseGameplayTagCount(SLGameplayTags::State_Staggered, 0);
 }
 
 float ASLCharacterBase::SpendBlockResource(ESLAttackType Type)
@@ -100,7 +129,7 @@ float ASLCharacterBase::SpendBlockResource(ESLAttackType Type)
 	{
 		const float GuardDamage = bHeavy ? GuardDamageHeavy : GuardDamageLight;
 		AbilitySystem->ApplyModToAttribute(USLAttributeSet::GetGuardAttribute(), EGameplayModOp::Additive, -GuardDamage);
-		ApplyEffectToSelf(GuardRegenDelayEffect);   // vurulduğu sürece denge dolmasın
+		LastGuardHitTime = GetWorld()->GetTimeSeconds();   // vurulduğu sürece denge dolmasın
 
 		GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Cyan,
 			FString::Printf(TEXT("%s Guard %.0f"), *GetName(), Attributes->GetGuard()));
@@ -147,6 +176,28 @@ void ASLCharacterBase::BeginPlay()
 	{
 		ApplyEffectToSelf(EffectClass);
 	}
+
+	if (bUseGuardBar)
+	{
+		GetWorldTimerManager().SetTimer(GuardRegenTimer, this, &ASLCharacterBase::TickGuardRegen,
+			GuardRegenInterval, true);
+	}
+}
+
+void ASLCharacterBase::TickGuardRegen()
+{
+	if (IsDead())
+	{
+		GetWorldTimerManager().ClearTimer(GuardRegenTimer);
+		return;
+	}
+
+	if (GetWorld()->GetTimeSeconds() - LastGuardHitTime < GuardRegenDelay) return;
+	if (Attributes->GetGuard() >= Attributes->GetMaxGuard()) return;
+
+	// Base değere ekler; PreAttributeBaseChange MaxGuard'a sıkıştırır
+	AbilitySystem->ApplyModToAttribute(USLAttributeSet::GetGuardAttribute(), EGameplayModOp::Additive,
+		GuardRegenRate * GuardRegenInterval);
 }
 
 UAbilitySystemComponent* ASLCharacterBase::GetAbilitySystemComponent() const
@@ -154,7 +205,38 @@ UAbilitySystemComponent* ASLCharacterBase::GetAbilitySystemComponent() const
 	return AbilitySystem;
 }
 
-void ASLCharacterBase::Die(AActor* Killer)
+ESLFinisherPose ASLCharacterBase::GetFinisherPose() const
+{
+	if (IsDead()) return ESLFinisherPose::None;
+
+	if (AbilitySystem->HasMatchingGameplayTag(SLGameplayTags::State_Down))
+	{
+		return ESLFinisherPose::Lying;
+	}
+
+	return ESLFinisherPose::Standing;
+}
+
+bool ASLCharacterBase::IsBlockingAgainst(const AActor* Attacker) const
+{
+	return AbilitySystem->HasMatchingGameplayTag(SLGameplayTags::State_Blocking)
+		&& SLCombat::GetHitDirection(this, Attacker) == ESLHitDirection::Front;
+}
+
+float ASLCharacterBase::GetHealth() const
+{
+	return Attributes->GetHealth();
+}
+
+void ASLCharacterBase::DieByFinisher(AActor* Killer, UAnimMontage* VictimMontage)
+{
+	if (IsDead()) return;
+
+	AbilitySystem->SetNumericAttributeBase(USLAttributeSet::GetHealthAttribute(), 0.f);
+	Die(Killer, VictimMontage);
+}
+
+void ASLCharacterBase::Die(AActor* Killer, UAnimMontage* OverrideMontage)
 {
 	AbilitySystem->CancelAllAbilities();
 
@@ -163,8 +245,9 @@ void ASLCharacterBase::Die(AActor* Killer)
 	GetCharacterMovement()->DisableMovement();
 
 	const ESLHitDirection Direction = SLCombat::GetHitDirection(this, Killer);
-	if (UAnimMontage* DeathMontage = SLCombat::PickMontage(Direction,
-		DeathFrontMontages, DeathBackMontages, DeathLeftMontages, DeathRightMontages))
+	UAnimMontage* DeathMontage = OverrideMontage ? OverrideMontage : SLCombat::PickMontage(Direction,
+		DeathFrontMontages, DeathBackMontages, DeathLeftMontages, DeathRightMontages);
+	if (DeathMontage)
 	{
 		// Montajda "Enable Auto Blend Out" kapalı olmalı, yoksa ölü ayağa kalkar
 		PlayAnimMontage(DeathMontage);

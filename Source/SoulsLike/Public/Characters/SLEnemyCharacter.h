@@ -28,4 +28,7 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Debug")
 	bool bDebugAlwaysBlock = false;
 
+private:
+	void DebugReblock();
+
 };

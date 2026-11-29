@@ -9,8 +9,10 @@
 #include "EnhancedInputComponent.h"
 #include "KismetAnimationLibrary.h"
 #include "Camera/CameraComponent.h"
+#include "Characters/SLEnemyCharacter.h"
 #include "Combat/SLLockOnComponent.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 
@@ -187,4 +189,50 @@ void ASLPlayerCharacter::TryActivateOrBuffer(TSubclassOf<UGameplayAbility> Abili
 	
 	BufferedAbility = Ability;
 	BufferedTime = GetWorld()->GetTimeSeconds();
+}
+
+AActor* ASLPlayerCharacter::FindMeleeTarget(float Range, float MaxAngleDegrees) const
+{
+	// Kilitliyse niyet belli: kilitli hedef (menzilin biraz dışında da olsa)
+	if (const ASLCharacterBase* Locked = Cast<ASLCharacterBase>(LockComponent->GetTarget()))
+	{
+		if (!Locked->IsDead() && FVector::Dist2D(Locked->GetActorLocation(), GetActorLocation()) <= Range * 1.5f)
+		{
+			return const_cast<ASLCharacterBase*>(Locked);
+		}
+	}
+
+	// Kilit yoksa: oyuncunun hareket yönü, yön tuşuna basmıyorsa kameranın baktığı yön.
+	// (Karakterin kendi yönü kullanılırsa, yandaki düşmana dönmek için önce yürümek gerekir.)
+	FVector Desired = GetLastMovementInputVector().GetSafeNormal2D();
+	if (Desired.IsNearlyZero())
+	{
+		Desired = FRotator(0.f, GetControlRotation().Yaw, 0.f).Vector();
+	}
+
+	const float MinDot = FMath::Cos(FMath::DegreesToRadians(MaxAngleDegrees));
+	AActor* Best = nullptr;
+	float BestScore = -TNumericLimits<float>::Max();
+	for (TActorIterator<ASLEnemyCharacter> It(GetWorld()); It; ++It)
+	{
+		ASLEnemyCharacter* Enemy = *It;
+		if (Enemy->IsDead()) continue;
+
+		FVector ToEnemy = Enemy->GetActorLocation() - GetActorLocation();
+		ToEnemy.Z = 0.f;
+		const float Dist = ToEnemy.Size();
+		if (Dist > Range) continue;
+
+		const float Dot = FVector::DotProduct(Desired, ToEnemy.GetSafeNormal());
+		if (Dot < MinDot) continue;
+
+		// Yöne uygunluk mesafeden daha önemli
+		const float Score = Dot * 2.f - Dist / Range;
+		if (Score > BestScore)
+		{
+			BestScore = Score;
+			Best = Enemy;
+		}
+	}
+	return Best;
 }

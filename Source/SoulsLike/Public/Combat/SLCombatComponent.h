@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Engine/HitResult.h"
 #include "SLCombatComponent.generated.h"
 
 DECLARE_MULTICAST_DELEGATE_TwoParams(FSLOnWeaponHit, AActor* /*Target*/, const FHitResult& /*Hit*/);
@@ -18,6 +19,9 @@ public:
 	void EndWeaponTrace();
 
 	FSLOnWeaponHit OnWeaponHit;
+
+	// Kılıç ağzı üzerinde bir nokta (0 = koruma, 1 = uç), dünya koordinatında. Silah yoksa false.
+	bool GetBladePoint(float Alpha, FVector& OutPoint, FVector& OutBladeDirection) const;
 
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType,
 		FActorComponentTickFunction* ThisTickFunction) override;

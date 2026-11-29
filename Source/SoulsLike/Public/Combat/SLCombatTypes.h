@@ -6,4 +6,13 @@ UENUM(BlueprintType)
 enum class ESLAttackType : uint8 { Light, Heavy, Kick };
 
 UENUM(BlueprintType)
-enum class ESLHitResult : uint8 { Hit, Blocked, GuardBroken };
+enum class ESLHitResult : uint8 { Hit, Blocked, GuardBroken, Knockdown };
+
+// Bitiricinin hangi duruştaki kurbana uygulanabileceği
+UENUM(BlueprintType)
+enum class ESLFinisherPose : uint8
+{
+	None,       // bitirilemez
+	Standing,   // sendeliyor ve canı eşiğin altında
+	Lying       // sırtüstü yerde (State.Down)
+};
