@@ -89,6 +89,23 @@ ESLHitResult ASLCharacterBase::ResolveHit(AActor* Attacker, ESLAttackType Type)
 		return ESLHitResult::Knockdown;
 	}
 
+	// Parry: ağır saldırı savuşturulamaz. Oyuncu blok tuşuna doğru anda basar (State.Parrying),
+	// düşman bloklarken ParryChance ile savuşturur.
+	if (Type != ESLAttackType::Heavy && SLCombat::GetHitDirection(this, Attacker) == ESLHitDirection::Front)
+	{
+		const bool bTimedParry = AbilitySystem->HasMatchingGameplayTag(SLGameplayTags::State_Parrying);
+		const bool bChanceParry = ParryChance > 0.f && IsBlockingAgainst(Attacker) && FMath::FRand() < ParryChance;
+		if (bTimedParry || bChanceParry)
+		{
+			SendEventToSelf(SLGameplayTags::Event_ParrySuccess, Attacker);
+			if (ASLCharacterBase* AttackerChar = Cast<ASLCharacterBase>(Attacker))
+			{
+				AttackerChar->ReceiveParried(this);
+			}
+			return ESLHitResult::Parried;
+		}
+	}
+
 	if (!IsBlockingAgainst(Attacker)) return ESLHitResult::Hit;
 	
 	const float Remaining = SpendBlockResource(Type);
@@ -106,6 +123,14 @@ ESLHitResult ASLCharacterBase::ResolveHit(AActor* Attacker, ESLAttackType Type)
 
 	SendEventToSelf(SLGameplayTags::Event_Blocked, Attacker);
 	return ESLHitResult::Blocked;
+}
+
+void ASLCharacterBase::ReceiveParried(AActor* Parrier)
+{
+	if (IsDead()) return;
+
+	BeginStaggerWindow();
+	SendEventToSelf(SLGameplayTags::Event_Stagger, Parrier);
 }
 
 void ASLCharacterBase::BeginStaggerWindow()

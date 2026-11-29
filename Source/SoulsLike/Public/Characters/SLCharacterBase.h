@@ -42,6 +42,9 @@ public:
 	bool IsBlockingAgainst(const AActor* Attacker) const;
 
 	float GetHealth() const;
+
+	// Saldırısı savuşturuldu: sendeler ve savunmasız kalır (StaggerDuration kadar)
+	void ReceiveParried(AActor* Parrier);
 	
 	void ApplyHitStop(float Duration);
 	
@@ -117,6 +120,9 @@ protected:
 	// Gard kırılınca bu kadar saniye savunmasız kalır (State.Staggered). Animasyondan bağımsız:
 	// sendeleme animasyonu bitse de karakter bu süre boyunca saldıramaz ve bloklayamaz.
 	UPROPERTY(EditDefaultsOnly, Category = "Block", meta = (ClampMin = "0")) float StaggerDuration = 1.5f;
+
+	// Bloklarken önden gelen hafif saldırıyı bu olasılıkla savuşturur (düşman; oyuncu zamanlamayla yapar)
+	UPROPERTY(EditDefaultsOnly, Category = "Block", meta = (ClampMin = "0", ClampMax = "1")) float ParryChance = 0.f;
 
 
 	void ApplyEffectToSelf(TSubclassOf<UGameplayEffect> EffectClass);

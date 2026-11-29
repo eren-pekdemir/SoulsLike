@@ -8,6 +8,7 @@ namespace SLGameplayTags
 	UE_DEFINE_GAMEPLAY_TAG(State_Window_Cancel, "State.Window.Cancel");
 	UE_DEFINE_GAMEPLAY_TAG(State_Dead, "State.Dead");
 	UE_DEFINE_GAMEPLAY_TAG(State_Blocking, "State.Blocking");
+	UE_DEFINE_GAMEPLAY_TAG(State_Parrying, "State.Parrying");
 	UE_DEFINE_GAMEPLAY_TAG(State_Staggered, "State.Staggered");
 	UE_DEFINE_GAMEPLAY_TAG(State_Down, "State.Down");
 	UE_DEFINE_GAMEPLAY_TAG(State_GuardRegenDelay, "State.GuardRegenDelay");
@@ -24,6 +25,7 @@ namespace SLGameplayTags
 	UE_DEFINE_GAMEPLAY_TAG(Event_Combo_Handoff, "Event.Combo.Handoff");
 	UE_DEFINE_GAMEPLAY_TAG(Event_HitReact, "Event.HitReact");
 	UE_DEFINE_GAMEPLAY_TAG(Event_Blocked, "Event.Blocked");
+	UE_DEFINE_GAMEPLAY_TAG(Event_ParrySuccess, "Event.ParrySuccess");
 	UE_DEFINE_GAMEPLAY_TAG(Event_Stagger, "Event.Stagger");
 	UE_DEFINE_GAMEPLAY_TAG(Event_Knockdown, "Event.Knockdown");
 	UE_DEFINE_GAMEPLAY_TAG(Event_Finisher, "Event.Finisher");
@@ -36,5 +38,6 @@ namespace SLGameplayTags
 	UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Hit, "GameplayCue.Hit");
 	UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Block, "GameplayCue.Block");
 	UE_DEFINE_GAMEPLAY_TAG(GameplayCue_GuardBreak, "GameplayCue.GuardBreak");
+	UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Parry, "GameplayCue.Parry");
 	
 }

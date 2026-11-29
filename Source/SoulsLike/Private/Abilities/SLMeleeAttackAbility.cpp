@@ -179,6 +179,16 @@ void USLMeleeAttackAbility::OnWeaponHit(AActor* Target, const FHitResult& Hit)
 		TargetASC->ExecuteGameplayCue(SLGameplayTags::GameplayCue_Block, CueParams);
 		return;
 	}
+	if (Result == ESLHitResult::Parried)
+	{
+		// Savuşturuldu: hasar yok, saldıran sendeler (ResolveHit). Anın ağırlığı için uzun donma ve sert sarsıntı.
+		const float ParryStop = Step.HitStop * 2.f;
+		if (Avatar) Avatar->ApplyHitStop(ParryStop);
+		if (TargetChar) TargetChar->ApplyHitStop(ParryStop);
+		ShakePlayerCameras(BlockCameraShake, Step.ShakeScale * 2.5f, { Avatar, TargetChar });
+		TargetASC->ExecuteGameplayCue(SLGameplayTags::GameplayCue_Parry, CueParams);
+		return;
+	}
 	if (Result == ESLHitResult::GuardBroken)
 	{
 		// Gard kırıldı: hasar yok, ödül sendeleme penceresi. Tam donma ve iki kat sarsıntı.

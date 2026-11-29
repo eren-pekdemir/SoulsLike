@@ -24,4 +24,18 @@ public:
 	UFUNCTION() void OnBlocked(FGameplayEventData Payload);
 	
 	UFUNCTION() void OnReleased(FGameplayEventData Payload);
+
+	virtual void EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+		const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled) override;
+
+protected:
+	// Oyuncu blok tuşuna bastığı andan itibaren bu kadar saniye savuşturur (parry). 0 = kapalı.
+	// Düşmanlar zamanlamayla değil ParryChance ile savuşturur; pencere yalnızca oyuncuya açılır.
+	UPROPERTY(EditDefaultsOnly, Category = "Block|Parry", meta = (ClampMin = "0", ClampMax = "1"))
+	float ParryWindow = 0.2f;
+
+private:
+	UFUNCTION() void OnParrySuccess(FGameplayEventData Payload);
+	UFUNCTION() void OnParryWindowEnd();
+	void SetParrying(bool bParrying) const;
 };
