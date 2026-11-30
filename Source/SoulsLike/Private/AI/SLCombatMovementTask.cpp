@@ -4,8 +4,8 @@
 #include "AI/SLCombatMovementTask.h"
 
 #include "AIController.h"
-#include "Characters/SLCharacterBase.h"
-#include "KismetAnimationLibrary.h"
+#include "AI/SLAttackTokenSubsystem.h"
+#include "AI/SLEnemyBrainComponent.h"
 #include "DrawDebugHelpers.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -49,6 +49,12 @@ namespace
 			Start + Dir * BlockCheckDistance, Hit, nullptr, Character->GetController());
 	}
 
+	USLEnemyBrainComponent* GetBrain(const AAIController* Controller)
+	{
+		const APawn* Pawn = Controller ? Controller->GetPawn() : nullptr;
+		return Pawn ? Pawn->FindComponentByClass<USLEnemyBrainComponent>() : nullptr;
+	}
+
 	const TCHAR* ModeName(ESLCombatMoveMode Mode)
 	{
 		switch (Mode)
@@ -71,6 +77,14 @@ EStateTreeRunStatus FSLCombatMovementTask::EnterState(FStateTreeExecutionContext
 	Data.Mode = ESLCombatMoveMode::Approach;
 	Data.ModeTimeLeft = 0.f;
 	Data.CircleSign = FMath::RandBool() ? 1.f : -1.f;
+
+	// İlk karşılaşmada hemen saldırmasın, kısa bir süre kollasın
+	if (USLEnemyBrainComponent* Brain = GetBrain(Data.AIController))
+	{
+		Brain->NotifyEngaged();
+	}
+
+	// Girişte saldırıya geçme: bir kare konumlansın (saldırı durumu hemen başarısız olursa döngü olmasın)
 	Update(Data, 0.f);
 	return EStateTreeRunStatus::Running;
 }
@@ -80,8 +94,7 @@ EStateTreeRunStatus FSLCombatMovementTask::Tick(FStateTreeExecutionContext& Cont
 	FInstanceDataType& Data = Context.GetInstanceData(*this);
 	if (!Data.AIController) return EStateTreeRunStatus::Failed;
 
-	Update(Data, DeltaTime);
-	return EStateTreeRunStatus::Running;
+	return Update(Data, DeltaTime) ? EStateTreeRunStatus::Succeeded : EStateTreeRunStatus::Running;
 }
 
 void FSLCombatMovementTask::ExitState(FStateTreeExecutionContext& Context,
@@ -94,14 +107,29 @@ void FSLCombatMovementTask::ExitState(FStateTreeExecutionContext& Context,
 	}
 }
 
-void FSLCombatMovementTask::Update(FInstanceDataType& Data, float DeltaTime)
+bool FSLCombatMovementTask::Update(FInstanceDataType& Data, float DeltaTime)
 {
 	AAIController* Controller = Data.AIController;
 	ACharacter* Character = Cast<ACharacter>(Controller->GetPawn());
 	if (!Character || !Data.Target)
 	{
 		Controller->StopMovement();
-		return;
+		return false;
+	}
+
+	// Sendeleme, yere düşme, vurulma: animasyon oynarken yürümesin (kayar)
+	const USLEnemyBrainComponent* Brain = GetBrain(Controller);
+	if (Brain && Brain->IsBusy())
+	{
+		Controller->StopMovement();
+		DrawDebug(Data, FVector::Dist2D(Character->GetActorLocation(), Data.Target->GetActorLocation()));
+		return false;
+	}
+
+	// Saldırı zamanı: konumlanma biter, StateTree saldırı durumuna geçer
+	if (Brain && Brain->WantsToAttack(Data.Target))
+	{
+		return true;
 	}
 
 	const FVector MyLoc = Character->GetActorLocation();
@@ -165,6 +193,7 @@ void FSLCombatMovementTask::Update(FInstanceDataType& Data, float DeltaTime)
 	}
 
 	DrawDebug(Data, Dist);
+	return false;
 }
 
 void FSLCombatMovementTask::ChooseIdleMode(FInstanceDataType& Data)
@@ -227,20 +256,19 @@ void FSLCombatMovementTask::DrawDebug(const FInstanceDataType& Data, float Dist)
 	const APawn* Pawn = Data.AIController->GetPawn();
 	if (!Pawn) return;
 
-	// Animasyon teşhisi: strafe açık mı, hareket yönü (ABP'nin Direction'ı) ve yüzün hedefe sapması
-	const ASLCharacterBase* SLChar = Cast<ASLCharacterBase>(Pawn);
-	const bool bStrafing = SLChar && SLChar->IsStrafing();
-	const float MoveDir = UKismetAnimationLibrary::CalculateDirection(Pawn->GetVelocity(), Pawn->GetActorRotation());
-	float FaceError = 0.f;
-	if (Data.Target)
+	// Beyin: bir sonraki saldırıya kalan süre ve jeton durumu
+	FString BrainText = TEXT("beyin yok");
+	if (const USLEnemyBrainComponent* Brain = GetBrain(Data.AIController))
 	{
-		const FVector ToTarget = (Data.Target->GetActorLocation() - Pawn->GetActorLocation()).GetSafeNormal2D();
-		FaceError = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(
-			FVector::DotProduct(Pawn->GetActorForwardVector().GetSafeNormal2D(), ToTarget), -1.f, 1.f)));
+		const USLAttackTokenSubsystem* Tokens = USLAttackTokenSubsystem::Get(Pawn);
+		const bool bTokenFree = Tokens && Tokens->CanAcquire(Pawn);
+		BrainText = Brain->IsBusy()
+			? FString(TEXT("mesgul (sendeleme/vurulma)"))
+			: FString::Printf(TEXT("saldiri %.1fs  jeton %s"), Brain->GetTimeUntilNextAttack(),
+				bTokenFree ? TEXT("bos") : TEXT("dolu"));
 	}
-	const FString Text = FString::Printf(TEXT("%s  %.0f cm  %.1fs\nstrafe %s  yon %.0f  hiz %.0f  yuz sapma %.0f"),
-		ModeName(Data.Mode), Dist, FMath::Max(Data.ModeTimeLeft, 0.f),
-		bStrafing ? TEXT("ACIK") : TEXT("KAPALI"), MoveDir, Pawn->GetVelocity().Size2D(), FaceError);
+	const FString Text = FString::Printf(TEXT("%s  %.0f cm  %.1fs\n%s"),
+		ModeName(Data.Mode), Dist, FMath::Max(Data.ModeTimeLeft, 0.f), *BrainText);
 	DrawDebugString(Pawn->GetWorld(), FVector(0.f, 0.f, 110.f), Text, const_cast<APawn*>(Pawn), FColor::Yellow, 0.f, true);
 	if (Data.Target)
 	{

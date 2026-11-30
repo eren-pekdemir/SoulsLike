@@ -8,6 +8,7 @@
 #include "SLEnemyCharacter.generated.h"
 
 class UStateTree;
+class USLEnemyBrainComponent;
 
 UCLASS()
 class SOULSLIKE_API ASLEnemyCharacter : public ASLCharacterBase, public ISLLockOnTargetInterface
@@ -25,7 +26,16 @@ public:
 
 	virtual bool IsStrafing() const override { return bCombatFacing; }
 
+	// Saldırı mıknatısı: yapay zekânın hedefi (oyuncu), menzildeyse. Düşman zaten ona bakar, açı kontrolü yok.
+	virtual AActor* FindMeleeTarget(float Range, float MaxAngleDegrees) const override;
+
+	USLEnemyBrainComponent* GetBrain() const { return Brain; }
+
 protected:
+	// Savaş kararları: saldırı listesi, kişilik, bekleme süreleri
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "AI")
+	TObjectPtr<USLEnemyBrainComponent> Brain;
+
 	// Bu düşmanın davranışı (StateTree, şema: StateTree AI Component). Boss kendi ağacını kullanır.
 	UPROPERTY(EditDefaultsOnly, Category = "AI")
 	TObjectPtr<UStateTree> BehaviorStateTree;

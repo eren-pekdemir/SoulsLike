@@ -53,10 +53,6 @@ struct FSLCombatMovementInstanceData
 	UPROPERTY(EditAnywhere, Category = "Parameter", meta = (ClampMin = "0"))
 	float WalkSpeed = 160.f;
 
-	// Her yan adım hedefin etrafında bu kadar derece ilerler
-	UPROPERTY(EditAnywhere, Category = "Parameter", meta = (ClampMin = "5", ClampMax = "90"))
-	float CircleStepDegrees = 25.f;
-
 	// Bir dönüş ya da bekleyişin süresi (sn, rastgele aralık)
 	UPROPERTY(EditAnywhere, Category = "Parameter")
 	FVector2D CircleDuration = FVector2D(1.2f, 2.8f);
@@ -78,16 +74,13 @@ struct FSLCombatMovementInstanceData
 	// +1 saat yönü, -1 tersi
 	UPROPERTY()
 	float CircleSign = 1.f;
-
-	// Dönerken gidilen nokta: varmadan bir sonrakini ver ki adımlar arasında takılmasın
-	UPROPERTY()
-	FVector CircleGoal = FVector::ZeroVector;
 };
 
 /**
  * Savaş hareketi: uzaktaysa yaklaşır, mesafedeyken hedefin etrafında yan adımlarla döner,
- * ara sıra durup kollar, hedef fazla yaklaşırsa geri çekilir. Hiç bitmez (Running).
- * Saldırı kararları ayrı (Parça 3); bu görev yalnızca konumlanmayı yapar.
+ * ara sıra durup kollar, hedef fazla yaklaşırsa geri çekilir.
+ * Beyin (USLEnemyBrainComponent) "saldırı zamanı" deyince Succeeded ile biter:
+ * StateTree'de bunu saldırı durumuna geçiş olarak kullan. Beyin yoksa hiç bitmez.
  * Hata ayıklama: konsolda SL.AI.Debug 1 -> düşmanın üstünde mod ve mesafe yazar.
  */
 USTRUCT(meta = (DisplayName = "SL Combat Movement", Category = "SoulsLike"))
@@ -105,7 +98,8 @@ struct SOULSLIKE_API FSLCombatMovementTask : public FStateTreeAIActionTaskBase
 		const FStateTreeTransitionResult& Transition) const override;
 
 private:
-	static void Update(FInstanceDataType& Data, float DeltaTime);
+	// Saldırı zamanı geldiyse true
+	static bool Update(FInstanceDataType& Data, float DeltaTime);
 	static void ChooseIdleMode(FInstanceDataType& Data);
 	static void MoveAround(FInstanceDataType& Data, const FVector& TargetLoc, const FVector& FromTarget);
 	static void MoveAway(FInstanceDataType& Data, const FVector& TargetLoc, const FVector& FromTarget);

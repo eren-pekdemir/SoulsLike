@@ -50,7 +50,13 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, Category="Attack")
 	ESLAttackType AttackType = ESLAttackType::Light;
-	
+
+	// Yapay zekâ komboyu sürdürmek için bu olayı gönderir (oyuncunun tıklaması gibi)
+	FGameplayTag GetComboInputTag() const { return ComboInputTag; }
+
+	// Şu an oynayan kombo adımı (0'dan)
+	int32 GetComboIndex() const { return ComboIndex; }
+
 protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Attack")
 	TArray<FSLAttackStep> Steps;

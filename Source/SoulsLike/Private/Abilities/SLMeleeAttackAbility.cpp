@@ -90,6 +90,13 @@ void USLMeleeAttackAbility::EndAbility(const FGameplayAbilitySpecHandle Handle,
 bool USLMeleeAttackAbility::CheckCost(const FGameplayAbilitySpecHandle Handle,
                                       const FGameplayAbilityActorInfo* ActorInfo, FGameplayTagContainer* OptionalRelevantTags) const
 {
+	// Düşmanların staminası yok: ne zaman saldıracağına beyni karar verir
+	const APawn* Pawn = Cast<APawn>(ActorInfo->AvatarActor.Get());
+	if (Pawn && !Pawn->IsPlayerControlled())
+	{
+		return true;
+	}
+
 	const USLAttributeSet* Set = ActorInfo->AbilitySystemComponent->GetSet<USLAttributeSet>();
 	if (Set && Set->GetStamina() > 0.f)
 	{

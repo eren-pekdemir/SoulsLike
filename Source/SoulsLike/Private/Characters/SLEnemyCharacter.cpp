@@ -5,6 +5,7 @@
 
 #include "AbilitySystemComponent.h"
 #include "AI/SLAIController.h"
+#include "AI/SLEnemyBrainComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "SLGameplayTags.h"
 #include "Engine/Engine.h"
@@ -22,6 +23,8 @@ ASLEnemyCharacter::ASLEnemyCharacter()
 
 	// Gard kırma ağır vuruşla yapılır; bir ağır vuruş daha yetişsin diye pencere uzun
 	StaggerDuration = 3.f;
+
+	Brain = CreateDefaultSubobject<USLEnemyBrainComponent>(TEXT("Brain"));
 
 	// Sahneye konan ya da sonradan doğan her düşmanı yapay zekâ yönetir
 	AIControllerClass = ASLAIController::StaticClass();
@@ -69,6 +72,17 @@ void ASLEnemyCharacter::BeginPlay()
 				});
 		}
 	}
+}
+
+AActor* ASLEnemyCharacter::FindMeleeTarget(float Range, float MaxAngleDegrees) const
+{
+	const ASLAIController* AI = Cast<ASLAIController>(GetController());
+	AActor* Target = AI ? AI->GetTargetActor() : nullptr;
+	const ASLCharacterBase* TargetChar = Cast<ASLCharacterBase>(Target);
+	if (!Target || (TargetChar && TargetChar->IsDead())) return nullptr;
+
+	// Saldırı az dışarıdan başlasa da yapışsın (oyuncu geri adım atmış olabilir)
+	return FVector::Dist2D(Target->GetActorLocation(), GetActorLocation()) <= Range * 1.2f ? Target : nullptr;
 }
 
 FVector ASLEnemyCharacter::GetLockOnLocation() const
