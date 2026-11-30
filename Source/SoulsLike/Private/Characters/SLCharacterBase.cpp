@@ -6,6 +6,8 @@
 #include "AbilitySystemComponent.h"
 #include "Abilities/GameplayAbility.h"
 #include "Abilities/SLAttributeSet.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "GameplayEffect.h"
@@ -278,12 +280,25 @@ void ASLCharacterBase::Die(AActor* Killer, UAnimMontage* OverrideMontage)
 		DeathFrontMontages, DeathBackMontages, DeathLeftMontages, DeathRightMontages);
 	if (DeathMontage)
 	{
-		// Montajda "Enable Auto Blend Out" kapalı olmalı, yoksa ölü ayağa kalkar
 		PlayAnimMontage(DeathMontage);
+
+		// Montaj biterse (Auto Blend Out açık kalmış ya da bir şey kesmiş) ölü ayağa kalkmasın:
+		// bitmeye başladığı anki pozda iskeleti dondur
+		if (UAnimInstance* AnimInstance = GetMesh()->GetAnimInstance())
+		{
+			FOnMontageBlendingOutStarted OnBlendOut;
+			OnBlendOut.BindUObject(this, &ASLCharacterBase::OnDeathMontageBlendingOut);
+			AnimInstance->Montage_SetBlendingOutDelegate(OnBlendOut, DeathMontage);
+		}
 		return;
 	}
 
 	// Ölüm montajı atanmamışsa yedek: ragdoll
 	GetMesh()->SetCollisionProfileName(TEXT("Ragdoll"));
 	GetMesh()->SetSimulatePhysics(true);
+}
+
+void ASLCharacterBase::OnDeathMontageBlendingOut(UAnimMontage* Montage, bool bInterrupted)
+{
+	GetMesh()->bPauseAnims = true;
 }

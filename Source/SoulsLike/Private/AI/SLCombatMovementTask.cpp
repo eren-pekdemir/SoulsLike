@@ -77,6 +77,7 @@ EStateTreeRunStatus FSLCombatMovementTask::EnterState(FStateTreeExecutionContext
 	Data.Mode = ESLCombatMoveMode::Approach;
 	Data.ModeTimeLeft = 0.f;
 	Data.CircleSign = FMath::RandBool() ? 1.f : -1.f;
+	Data.ActiveDistance = Data.DesiredDistance;
 
 	// İlk karşılaşmada hemen saldırmasın, kısa bir süre kollasın
 	if (USLEnemyBrainComponent* Brain = GetBrain(Data.AIController))
@@ -139,8 +140,14 @@ bool FSLCombatMovementTask::Update(FInstanceDataType& Data, float DeltaTime)
 	const float Dist = FromTarget.Size();
 	FromTarget = Dist > KINDA_SMALL_NUMBER ? FromTarget / Dist : -Data.Target->GetActorForwardVector();
 
+	// Grup: başka bir düşman saldırıyorsa biraz uzakta bekle ve onun yanından çekil.
+	// Oyuncu iki yerden aynı anda sıkışmaz ama ikinci düşman görünür bir tehdit olarak kalır.
+	const USLAttackTokenSubsystem* Tokens = USLAttackTokenSubsystem::Get(Character);
+	const AActor* Attacker = Tokens ? Tokens->FindOtherHolder(Character) : nullptr;
+	Data.ActiveDistance = Data.DesiredDistance + (Attacker ? Data.WaitingExtraDistance : 0.f);
+
 	// Mesafe kuralları zamanlayıcıdan önce gelir
-	const bool bTooFar = Dist > Data.DesiredDistance + Data.DistanceTolerance;
+	const bool bTooFar = Dist > Data.ActiveDistance + Data.DistanceTolerance;
 	const bool bTooClose = Dist < Data.TooCloseDistance;
 
 	if (bTooFar)
@@ -160,6 +167,10 @@ bool FSLCombatMovementTask::Update(FInstanceDataType& Data, float DeltaTime)
 		{
 			ChooseIdleMode(Data);
 		}
+		if (Attacker)
+		{
+			FlankAwayFrom(Data, Attacker, TargetLoc, FromTarget);
+		}
 	}
 
 	UCharacterMovementComponent* Move = Character->GetCharacterMovement();
@@ -171,7 +182,7 @@ bool FSLCombatMovementTask::Update(FInstanceDataType& Data, float DeltaTime)
 	case ESLCombatMoveMode::Approach:
 		if (!bMoving)
 		{
-			Controller->MoveToActor(Data.Target, Data.DesiredDistance, /*bStopOnOverlap*/ true,
+			Controller->MoveToActor(Data.Target, Data.ActiveDistance, /*bStopOnOverlap*/ true,
 				/*bUsePathfinding*/ true, /*bCanStrafe*/ true);
 		}
 		break;
@@ -222,16 +233,34 @@ void FSLCombatMovementTask::MoveAround(FInstanceDataType& Data, const FVector& T
 	// Her karede doğrudan girdi: hedefe göre yan yön + mesafeyi koruyan küçük düzeltme.
 	// (MoveTo ile nokta nokta gitmek her adımda frenleyip "tik tik" yürütüyordu.)
 	const float Dist = FVector::Dist2D(Character->GetActorLocation(), TargetLoc);
-	FVector Dir = MoveDirection(FromTarget, Data.CircleSign, Dist, Data.DesiredDistance);
+	FVector Dir = MoveDirection(FromTarget, Data.CircleSign, Dist, Data.ActiveDistance);
 
 	// Duvar ya da NavMesh kenarı: öbür yöne dön
 	if (IsBlocked(Character, Dir))
 	{
 		Data.CircleSign = -Data.CircleSign;
-		Dir = MoveDirection(FromTarget, Data.CircleSign, Dist, Data.DesiredDistance);
+		Dir = MoveDirection(FromTarget, Data.CircleSign, Dist, Data.ActiveDistance);
 		if (IsBlocked(Character, Dir)) return;   // iki yan da kapalı: dur, bekle
 	}
 	Character->AddMovementInput(Dir, 1.f);
+}
+
+void FSLCombatMovementTask::FlankAwayFrom(FInstanceDataType& Data, const AActor* Attacker, const FVector& TargetLoc,
+	const FVector& FromTarget)
+{
+	const FVector AttackerDir = (Attacker->GetActorLocation() - TargetLoc).GetSafeNormal2D();
+	const float Separation = FMath::RadiansToDegrees(FMath::Acos(
+		FMath::Clamp(FVector::DotProduct(FromTarget, AttackerDir), -1.f, 1.f)));
+	if (Separation >= Data.FlankAngle) return;   // zaten yanda: serbest dolaş
+
+	// Saldırana doğru değil, ondan uzaklaşan yöne dön; beklemek yerine yürü
+	const FVector Tangent = FVector::CrossProduct(FVector::UpVector, FromTarget);
+	Data.CircleSign = FVector::DotProduct(Tangent, AttackerDir) > 0.f ? -1.f : 1.f;
+	if (Data.Mode == ESLCombatMoveMode::Pause)
+	{
+		Data.Mode = ESLCombatMoveMode::Circle;
+		Data.ModeTimeLeft = RandomIn(Data.CircleDuration);
+	}
 }
 
 void FSLCombatMovementTask::MoveAway(FInstanceDataType& Data, const FVector& TargetLoc, const FVector& FromTarget)
@@ -274,7 +303,7 @@ void FSLCombatMovementTask::DrawDebug(const FInstanceDataType& Data, float Dist)
 	DrawDebugString(Pawn->GetWorld(), FVector(0.f, 0.f, 110.f), Text, const_cast<APawn*>(Pawn), FColor::Yellow, 0.f, true);
 	if (Data.Target)
 	{
-		DrawDebugCircle(Pawn->GetWorld(), Data.Target->GetActorLocation() - FVector(0, 0, 85.f), Data.DesiredDistance,
+		DrawDebugCircle(Pawn->GetWorld(), Data.Target->GetActorLocation() - FVector(0, 0, 85.f), Data.ActiveDistance,
 			48, FColor::Cyan, false, 0.f, 0, 1.5f, FVector(1, 0, 0), FVector(0, 1, 0), false);
 	}
 }

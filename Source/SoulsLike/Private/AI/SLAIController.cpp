@@ -3,10 +3,12 @@
 
 #include "AI/SLAIController.h"
 
+#include "AI/SLAttackTokenSubsystem.h"
 #include "Characters/SLEnemyCharacter.h"
 #include "Components/StateTreeAIComponent.h"
 #include "Perception/AIPerceptionComponent.h"
 #include "Perception/AISenseConfig_Sight.h"
+#include "Perception/AISense_Sight.h"
 #include "TimerManager.h"
 
 ASLAIController::ASLAIController()
@@ -81,6 +83,25 @@ void ASLAIController::OnTargetPerceptionUpdated(AActor* Actor, FAIStimulus Stimu
 void ASLAIController::ForgetTarget()
 {
 	SetTarget(nullptr);
+}
+
+void ASLAIController::ClearTarget()
+{
+	GetWorldTimerManager().ClearTimer(LoseTargetTimer);
+	SetTarget(nullptr);
+}
+
+void ASLAIController::HandlePawnDied()
+{
+	StateTree->StopLogic(TEXT("Died"));
+	StopMovement();
+	ClearTarget();
+	Perception->SetSenseEnabled(UAISense_Sight::StaticClass(), false);
+
+	if (USLAttackTokenSubsystem* Tokens = USLAttackTokenSubsystem::Get(this))
+	{
+		Tokens->Release(GetPawn());
+	}
 }
 
 void ASLAIController::SetTarget(AActor* NewTarget)

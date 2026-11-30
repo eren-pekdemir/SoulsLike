@@ -129,8 +129,17 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Brain|Reading", meta = (ClampMin = "0"))
 	float MaxBlockTime = 2.5f;
 
+	// Parry penceresi oyuncunun hazırlığı bittikten (kılıç inmeye başladıktan) sonra bu kadar açık kalır (sn)
+	UPROPERTY(EditDefaultsOnly, Category = "Brain|Reading", meta = (ClampMin = "0"))
+	float ParryActiveTime = 0.3f;
+
 	UPROPERTY(EditDefaultsOnly, Category = "Brain")
 	TArray<FSLEnemyAttack> Attacks;
+
+	// Adalet: düşman saldırısının vuruştan önceki görünür hazırlığı en az bu kadar olmalı (sn).
+	// Daha kısaysa oyun başında uyarı yazılır (oyuncu tepki veremez).
+	UPROPERTY(EditDefaultsOnly, Category = "Brain", meta = (ClampMin = "0"))
+	float MinFairWindup = 0.4f;
 
 	// Son kullanılan saldırının ağırlığı bununla çarpılır (aynı saldırı art arda gelmesin)
 	UPROPERTY(EditDefaultsOnly, Category = "Brain", meta = (ClampMin = "0", ClampMax = "1"))
@@ -145,6 +154,8 @@ private:
 	void UpdateReading(const AActor* Target, const UAbilitySystemComponent* TargetASC);
 	void React(const AActor* Target, bool bHeavy);
 	bool TryBlock();
+	bool TryParry();
+	void SetParrying(bool bParrying);
 	bool TryDodge(const AActor* Target);
 	void StopBlocking();
 	void EndReaction();
@@ -161,6 +172,10 @@ private:
 	bool bPrevTargetAttacking = false;
 	bool bReactedToThisAttack = false;
 	bool bAttacking = false;
+
+	// Parry penceresi: hazırlık boyunca açık, hazırlık bittikten sonra ParryActiveTime daha
+	bool bParryWindow = false;
+	float ParryCloseTime = 0.f;
 
 	float NextAttackTime = 0.f;
 	int32 LastAttackIndex = INDEX_NONE;

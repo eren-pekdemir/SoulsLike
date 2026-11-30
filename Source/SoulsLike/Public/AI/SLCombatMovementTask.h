@@ -60,6 +60,14 @@ struct FSLCombatMovementInstanceData
 	UPROPERTY(EditAnywhere, Category = "Parameter")
 	FVector2D PauseDuration = FVector2D(0.6f, 1.6f);
 
+	// Başka bir düşman saldırıyorsa (jeton onda) bu kadar daha uzakta bekler (cm)
+	UPROPERTY(EditAnywhere, Category = "Parameter|Group", meta = (ClampMin = "0"))
+	float WaitingExtraDistance = 180.f;
+
+	// Beklerken saldıranla arasında hedefin etrafında en az bu açı olsun (derece): yana geçer
+	UPROPERTY(EditAnywhere, Category = "Parameter|Group", meta = (ClampMin = "0", ClampMax = "180"))
+	float FlankAngle = 90.f;
+
 	// Mesafedeyken bekleme olasılığı (kalan: dönme)
 	UPROPERTY(EditAnywhere, Category = "Parameter", meta = (ClampMin = "0", ClampMax = "1"))
 	float PauseChance = 0.3f;
@@ -74,6 +82,10 @@ struct FSLCombatMovementInstanceData
 	// +1 saat yönü, -1 tersi
 	UPROPERTY()
 	float CircleSign = 1.f;
+
+	// Bu karede tutulan mesafe: DesiredDistance, başkası saldırırken + WaitingExtraDistance
+	UPROPERTY()
+	float ActiveDistance = 0.f;
 };
 
 /**
@@ -103,5 +115,7 @@ private:
 	static void ChooseIdleMode(FInstanceDataType& Data);
 	static void MoveAround(FInstanceDataType& Data, const FVector& TargetLoc, const FVector& FromTarget);
 	static void MoveAway(FInstanceDataType& Data, const FVector& TargetLoc, const FVector& FromTarget);
+	static void FlankAwayFrom(FInstanceDataType& Data, const AActor* Attacker, const FVector& TargetLoc,
+		const FVector& FromTarget);
 	static void DrawDebug(const FInstanceDataType& Data, float Dist);
 };

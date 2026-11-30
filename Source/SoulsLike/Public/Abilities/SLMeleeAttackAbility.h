@@ -30,6 +30,20 @@ struct FSLAttackStep
 	UPROPERTY(EditDefaultsOnly, Category = "Magnetism") float WarpStopDistance = 110.f;
 };
 
+// Ek bir kombo zinciri (ilk zincir yeteneğin kendi Steps listesi)
+USTRUCT(BlueprintType)
+struct FSLComboChain
+{
+	GENERATED_BODY()
+
+	// Sadece okunurluk için (ör. "A 1-6-5-3")
+	UPROPERTY(EditDefaultsOnly)
+	FName Name;
+
+	UPROPERTY(EditDefaultsOnly)
+	TArray<FSLAttackStep> Steps;
+};
+
 UCLASS()
 class SOULSLIKE_API USLMeleeAttackAbility : public USLGameplayAbility
 {
@@ -57,9 +71,19 @@ public:
 	// Şu an oynayan kombo adımı (0'dan)
 	int32 GetComboIndex() const { return ComboIndex; }
 
+	// Açılış vuruşunun hazırlığı (sn): zincirlerin ilk adımlarının en kısası, ilk WeaponTrace'e kadar. Yoksa -1.
+	// Kombo adımları önceki vuruşun devamı olduğundan kısa olabilir; adalet kuralı açılışa bakar.
+	float GetOpeningWindup() const;
+
 protected:
+	// Zincir 1. Boş bırakılamaz.
 	UPROPERTY(EditDefaultsOnly, Category = "Attack")
 	TArray<FSLAttackStep> Steps;
+
+	// Ek zincirler. Her yeni saldırı başlangıcında sıradaki zincir oynar:
+	// oyuncu sırayla (öğrenilebilir ritim), yapay zekâ rastgele (son kullanılan hariç).
+	UPROPERTY(EditDefaultsOnly, Category = "Attack")
+	TArray<FSLComboChain> ExtraChains;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Attack")
 	TSubclassOf<UGameplayEffect> DamageEffect;
@@ -93,6 +117,12 @@ private:
 	FGameplayTag ComboInputTag;
 	
 	void PlayStep(int32 Index);
+
+	// Şu an oynayan zincirin adımları (0 = Steps, 1.. = ExtraChains)
+	const TArray<FSLAttackStep>& GetActiveSteps() const;
+	int32 GetChainCount() const { return 1 + ExtraChains.Num(); }
+	void PickNextChain();
+	int32 ActiveChain = 0;
 
 	UFUNCTION() void OnComboInput(FGameplayEventData Payload);
 	UFUNCTION() void OnHandoff(FGameplayEventData Payload);

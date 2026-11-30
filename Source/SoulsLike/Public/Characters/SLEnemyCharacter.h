@@ -55,6 +55,9 @@ protected:
 
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
+
+	// Ölünce yapay zekâyı da kapat (StateTree, odak, jeton, beyin)
+	virtual void Die(AActor* Killer, UAnimMontage* OverrideMontage = nullptr) override;
 	
 	FVector GetLockOnLocation() const override;
 	

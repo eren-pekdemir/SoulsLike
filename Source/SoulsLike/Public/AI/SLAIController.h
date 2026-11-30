@@ -30,6 +30,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "AI")
 	bool HasTarget() const { return TargetActor != nullptr; }
 
+	// Hedef öldü ya da artık ilgilenilmiyor: savaştan çık (StateTree Idle'a döner)
+	void ClearTarget();
+
+	// Düşman öldü: StateTree durur, odak ve hareket bırakılır, saldırı jetonu geri verilir
+	void HandlePawnDied();
+
 	// StateTree'nin okuduğu hedef (oyuncu). Görülmeyince LoseTargetTime sonra silinir.
 	// StateTree bağlamalarında görünsün diye public: değiştirmek için SetTarget kullanılır.
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "AI")

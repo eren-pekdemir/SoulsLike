@@ -48,7 +48,8 @@ void USLMeleeAttackAbility::ActivateAbility(const FGameplayAbilitySpecHandle Han
 		return;
 	}
 
-	if (Steps.IsEmpty() || !CommitAbility(Handle, ActorInfo, ActivationInfo))
+	PickNextChain();
+	if (GetActiveSteps().IsEmpty() || !CommitAbility(Handle, ActorInfo, ActivationInfo))
 	{
 		EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
 		return;
@@ -113,11 +114,12 @@ void USLMeleeAttackAbility::PlayStep(int32 Index)
 		MontageTask->EndTask();
 	}
 
-	UpdateWarpTarget(Steps[Index]);
+	const FSLAttackStep& Step = GetActiveSteps()[Index];
+	UpdateWarpTarget(Step);
 
-	BeginWindup(Steps[Index].Montage);
+	BeginWindup(Step.Montage);
 
-	MontageTask = UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(this, NAME_None, Steps[Index].Montage);
+	MontageTask = UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(this, NAME_None, Step.Montage);
 	MontageTask->OnCompleted.AddDynamic(this, &USLMeleeAttackAbility::OnMontageFinished);
 	MontageTask->OnBlendOut.AddDynamic(this, &USLMeleeAttackAbility::OnMontageFinished);
 	MontageTask->OnInterrupted.AddDynamic(this, &USLMeleeAttackAbility::OnMontageFinished);
@@ -133,7 +135,7 @@ void USLMeleeAttackAbility::OnComboInput(FGameplayEventData Payload)
 void USLMeleeAttackAbility::OnHandoff(FGameplayEventData Payload)
 {
 	if (!bNextQueued) return;                                  // tıklama yoksa devam etme
-	if (ComboIndex + 1 >= Steps.Num()) return;         // zincirin sonu
+	if (ComboIndex + 1 >= GetActiveSteps().Num()) return;         // zincirin sonu
 	if (!CommitAbilityCost(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo)) return;
 
 	ComboIndex++;
@@ -156,8 +158,8 @@ void USLMeleeAttackAbility::OnWeaponHit(AActor* Target, const FHitResult& Hit)
 		return;                                
 	}
 
-	if (!Steps.IsValidIndex(ComboIndex)) return;
-	const FSLAttackStep& Step = Steps[ComboIndex];
+	if (!GetActiveSteps().IsValidIndex(ComboIndex)) return;
+	const FSLAttackStep& Step = GetActiveSteps()[ComboIndex];
 	
 	ASLCharacterBase* Avatar = Cast<ASLCharacterBase>(GetAvatarActorFromActorInfo());
 	ASLCharacterBase* TargetChar = Cast<ASLCharacterBase>(Target);
@@ -311,6 +313,52 @@ void USLMeleeAttackAbility::UpdateWarpTarget(const FSLAttackStep& Step) const
 		GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Green,
 			FString::Printf(TEXT("Miknatis: %s, mesafe %.0f, gidilecek %.0f"), *Target->GetName(), Dist,
 				FVector::Dist2D(Avatar->GetActorLocation(), WarpLocation)));
+	}
+}
+
+float USLMeleeAttackAbility::GetOpeningWindup() const
+{
+	float Shortest = -1.f;
+	for (int32 Chain = 0; Chain < GetChainCount(); ++Chain)
+	{
+		const TArray<FSLAttackStep>& ChainSteps = Chain == 0 ? Steps : ExtraChains[Chain - 1].Steps;
+		if (ChainSteps.IsEmpty()) continue;
+		const float HitTime = FindFirstHitTime(ChainSteps[0].Montage);
+		if (HitTime < 0.f) return -1.f;   // WeaponTrace'i olmayan açılış: uyarı versin
+		if (Shortest < 0.f || HitTime < Shortest) Shortest = HitTime;
+	}
+	return Shortest;
+}
+
+const TArray<FSLAttackStep>& USLMeleeAttackAbility::GetActiveSteps() const
+{
+	if (ActiveChain > 0 && ExtraChains.IsValidIndex(ActiveChain - 1) && !ExtraChains[ActiveChain - 1].Steps.IsEmpty())
+	{
+		return ExtraChains[ActiveChain - 1].Steps;
+	}
+	return Steps;
+}
+
+void USLMeleeAttackAbility::PickNextChain()
+{
+	const int32 Count = GetChainCount();
+	if (Count <= 1)
+	{
+		ActiveChain = 0;
+		return;
+	}
+
+	const APawn* Pawn = Cast<APawn>(GetAvatarActorFromActorInfo());
+	if (Pawn && Pawn->IsPlayerControlled())
+	{
+		// Oyuncu: sırayla. Her yeni sol tık serisi bir sonraki zinciri açar.
+		ActiveChain = (ActiveChain + 1) % Count;
+	}
+	else
+	{
+		// Yapay zekâ: rastgele, aynısı art arda gelmez (okunabilir ama ezberlenemez)
+		const int32 Offset = FMath::RandRange(1, Count - 1);
+		ActiveChain = (ActiveChain + Offset) % Count;
 	}
 }
 

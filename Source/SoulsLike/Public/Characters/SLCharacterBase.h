@@ -153,4 +153,7 @@ private:
 	// Blok kaynağını (Guard ya da Stamina) düşürür, kalan değeri döner
 	float SpendBlockResource(ESLAttackType Type);
 	void SendEventToSelf(FGameplayTag EventTag, AActor* EventInstigator);
+
+	// Ölüm montajı bitmeye başladı: son pozda kal
+	void OnDeathMontageBlendingOut(UAnimMontage* Montage, bool bInterrupted);
 };

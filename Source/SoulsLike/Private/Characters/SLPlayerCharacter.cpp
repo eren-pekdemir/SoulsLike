@@ -22,7 +22,10 @@ ASLPlayerCharacter::ASLPlayerCharacter()
 {
 	// Set this character to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
 	PrimaryActorTick.bCanEverTick = true;
-	
+
+	// Savuşturulunca 1 sn kontrolsüz: ceza hissedilsin ama uzun sürmesin
+	StaggerDuration = 1.f;
+
 	SpringArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("SpringArm"));
 	SpringArm->TargetArmLength = 300.0f;
 	SpringArm->bUsePawnControlRotation = true;
@@ -112,6 +115,12 @@ void ASLPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 
 void ASLPlayerCharacter::Move(const FInputActionValue& Value)
 {
+	// Savuşturuldu ya da yere düştü: kısa bir süre kontrol yok (cezanın kendisi bu)
+	FGameplayTagContainer NoMoveTags;
+	NoMoveTags.AddTag(SLGameplayTags::State_Staggered);
+	NoMoveTags.AddTag(SLGameplayTags::State_Down);
+	if (GetAbilitySystemComponent()->HasAnyMatchingGameplayTags(NoMoveTags)) return;
+
 	FVector2D AxisValue = Value.Get<FVector2D>();
 	FRotator YawRotation(0.f, GetControlRotation().Yaw,0.f);
 	const FVector Forward = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::X);

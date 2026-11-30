@@ -57,6 +57,16 @@ bool USLAttackTokenSubsystem::IsHolder(const AActor* Attacker) const
 	return Holders.ContainsByPredicate([Attacker](const FHolder& Holder) { return Holder.Actor.Get() == Attacker; });
 }
 
+AActor* USLAttackTokenSubsystem::FindOtherHolder(const AActor* Me) const
+{
+	Cleanup();
+	for (const FHolder& Holder : Holders)
+	{
+		if (Holder.Actor.IsValid() && Holder.Actor.Get() != Me) return Holder.Actor.Get();
+	}
+	return nullptr;
+}
+
 bool USLAttackTokenSubsystem::CanAcquire(const AActor* Attacker) const
 {
 	if (!Attacker) return false;

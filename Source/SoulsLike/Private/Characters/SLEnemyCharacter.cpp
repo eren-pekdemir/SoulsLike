@@ -85,6 +85,19 @@ AActor* ASLEnemyCharacter::FindMeleeTarget(float Range, float MaxAngleDegrees) c
 	return FVector::Dist2D(Target->GetActorLocation(), GetActorLocation()) <= Range * 1.2f ? Target : nullptr;
 }
 
+void ASLEnemyCharacter::Die(AActor* Killer, UAnimMontage* OverrideMontage)
+{
+	Super::Die(Killer, OverrideMontage);
+
+	bCombatFacing = false;
+	GetCharacterMovement()->bUseControllerDesiredRotation = false;
+	Brain->SetComponentTickEnabled(false);
+	if (ASLAIController* AI = Cast<ASLAIController>(GetController()))
+	{
+		AI->HandlePawnDied();
+	}
+}
+
 FVector ASLEnemyCharacter::GetLockOnLocation() const
 {
 	return GetActorLocation() + FVector(0.f, 0.f , 40.f);

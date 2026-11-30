@@ -30,6 +30,9 @@ public:
 
 	bool IsHolder(const AActor* Attacker) const;
 
+	// Jetonu tutan başka bir düşman (yoksa nullptr): bekleyen onun karşı tarafına geçer
+	AActor* FindOtherHolder(const AActor* Me) const;
+
 private:
 	struct FHolder
 	{

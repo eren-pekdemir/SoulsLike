@@ -41,13 +41,18 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Reading", meta = (ClampMin = "0", ClampMax = "1"))
 	float BlockChance = 0.5f;
 
-	// Bloklarken hafif saldırıyı savuşturma olasılığı (savuşturulan oyuncu sendeler)
+	// Hafif saldırıya zamanlı parry ile karşılık verme olasılığı (önce bu denenir, sonra blok).
+	// Parry, vuruş anını kapsayan kısa bir pencerede kesin tutar; savuşturulan oyuncu sendeler.
 	UPROPERTY(EditDefaultsOnly, Category = "Reading", meta = (ClampMin = "0", ClampMax = "1"))
 	float ParryChance = 0.15f;
 
-	// Ağır saldırıdan kaçma olasılığı (hafif saldırıya bunun yarısı)
+	// Ağır saldırıdan kaçma olasılığı
 	UPROPERTY(EditDefaultsOnly, Category = "Reading", meta = (ClampMin = "0", ClampMax = "1"))
 	float DodgeChance = 0.4f;
+
+	// Hafif saldırıdan kaçma olasılığı: parry ve bloktan önce denenir (nadir, sürpriz bir hareket)
+	UPROPERTY(EditDefaultsOnly, Category = "Reading", meta = (ClampMin = "0", ClampMax = "1"))
+	float LightDodgeChance = 0.1f;
 
 	// Blok ya da kaçıştan sonra oyuncunun saldırısı bitince hemen karşı saldırı olasılığı
 	UPROPERTY(EditDefaultsOnly, Category = "Reading", meta = (ClampMin = "0", ClampMax = "1"))

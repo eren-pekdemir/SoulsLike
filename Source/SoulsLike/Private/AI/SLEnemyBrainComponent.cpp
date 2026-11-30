@@ -15,6 +15,7 @@
 #include "AI/SLAttackTokenSubsystem.h"
 #include "AI/SLEnemyPersonality.h"
 #include "Characters/SLCharacterBase.h"
+#include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "SLGameplayTags.h"
 
@@ -37,10 +38,29 @@ void USLEnemyBrainComponent::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// Parry olasılığı kişilikten gelir (karakterin bloklarken attığı zar)
+	// Düşman parry'yi zar atarak değil zamanlayarak yapar (TryParry); bloktaki rastgele parry kapalı
 	if (ASLCharacterBase* Character = Cast<ASLCharacterBase>(GetOwner()))
 	{
-		Character->SetParryChance(PersonalityOrDefault(Personality).ParryChance);
+		Character->SetParryChance(0.f);
+	}
+
+	// Adalet kontrolü: hazırlığı çok kısa (ya da WeaponTrace'i olmayan) saldırıları bildir
+	for (const FSLEnemyAttack& Attack : Attacks)
+	{
+		const USLMeleeAttackAbility* CDO = Attack.Ability ? Attack.Ability->GetDefaultObject<USLMeleeAttackAbility>() : nullptr;
+		if (!CDO) continue;
+		const float Windup = CDO->GetOpeningWindup();
+		// Kare yuvarlaması (0,399 gibi) uyarı vermesin
+		constexpr float Tolerance = 0.02f;
+		if (Windup < MinFairWindup - Tolerance)
+		{
+			const FString Message = Windup < 0.f
+				? FString::Printf(TEXT("%s: %s acilis montajinda WeaponTrace yok"), *GetOwner()->GetName(), *Attack.Ability->GetName())
+				: FString::Printf(TEXT("%s: %s acilis hazirligi %.2f sn (en az %.2f olmali, oyuncu tepki veremez)"),
+					*GetOwner()->GetName(), *Attack.Ability->GetName(), Windup, MinFairWindup);
+			UE_LOG(LogTemp, Warning, TEXT("%s"), *Message);
+			if (GEngine) GEngine->AddOnScreenDebugMessage(-1, 8.f, FColor::Orange, Message);
+		}
 	}
 }
 
@@ -203,6 +223,20 @@ void USLEnemyBrainComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
 	const AActor* Target = GetTarget();
+
+	// Hedef öldü: savaş bitti, Idle'a dön (cesedin etrafında dönmesin)
+	const ASLCharacterBase* TargetChar = Cast<ASLCharacterBase>(Target);
+	if (TargetChar && TargetChar->IsDead())
+	{
+		EndReaction();
+		const APawn* Pawn = Cast<APawn>(GetOwner());
+		if (ASLAIController* AI = Pawn ? Cast<ASLAIController>(Pawn->GetController()) : nullptr)
+		{
+			AI->ClearTarget();
+		}
+		return;
+	}
+
 	const UAbilitySystemComponent* TargetASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Target);
 	if (!TargetASC)
 	{
@@ -248,6 +282,12 @@ void USLEnemyBrainComponent::UpdateReading(const AActor* Target, const UAbilityS
 
 	case ESLReaction::Blocking:
 	{
+		if (bParryWindow)
+		{
+			// Hazırlık bitti (kılıç iniyor): pencere ParryActiveTime sonra kapanır, sonrası normal blok
+			if (!bWindup && ParryCloseTime <= 0.f) ParryCloseTime = Time + ParryActiveTime;
+			if (ParryCloseTime > 0.f && Time >= ParryCloseTime) SetParrying(false);
+		}
 		const float Held = Time - ReactionStart;
 		if (!IsAbilityActive(USLBlockAbility::StaticClass()))
 		{
@@ -290,7 +330,7 @@ void USLEnemyBrainComponent::React(const AActor* Target, bool bHeavy)
 {
 	const USLEnemyPersonality& P = PersonalityOrDefault(Personality);
 
-	// Ağır saldırı bloğu kırar: önce kaçmayı dener. Hafif saldırı: önce blok (içinde parry zarı).
+	// Ağır saldırı bloğu kırar: önce kaçmayı dener. Hafif saldırı: nadiren kaçış, sonra parry, sonra blok.
 	bool bDone = false;
 	if (bHeavy)
 	{
@@ -299,8 +339,9 @@ void USLEnemyBrainComponent::React(const AActor* Target, bool bHeavy)
 	}
 	else
 	{
-		bDone = (FMath::FRand() < P.BlockChance && TryBlock())
-			|| (FMath::FRand() < P.DodgeChance * 0.5f && TryDodge(Target));
+		bDone = (FMath::FRand() < P.LightDodgeChance && TryDodge(Target))
+			|| (FMath::FRand() < P.ParryChance && TryParry())
+			|| (FMath::FRand() < P.BlockChance && TryBlock());
 	}
 
 	if (bDone)
@@ -351,6 +392,24 @@ bool USLEnemyBrainComponent::TryDodge(const AActor* Target)
 	return false;   // her yer kapalı
 }
 
+bool USLEnemyBrainComponent::TryParry()
+{
+	if (!TryBlock()) return false;
+	SetParrying(true);
+	return true;
+}
+
+void USLEnemyBrainComponent::SetParrying(bool bParrying)
+{
+	// Oyuncunun parry'siyle aynı tag: ResolveHit bunu görünce saldıranı savuşturur
+	if (UAbilitySystemComponent* ASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(GetOwner()))
+	{
+		ASC->SetLooseGameplayTagCount(SLGameplayTags::State_Parrying, bParrying ? 1 : 0);
+	}
+	bParryWindow = bParrying;
+	ParryCloseTime = 0.f;
+}
+
 void USLEnemyBrainComponent::StopBlocking()
 {
 	// Oyuncunun tuşu bırakması gibi: blok yeteneği "End" bölümünü oynar
@@ -360,6 +419,7 @@ void USLEnemyBrainComponent::StopBlocking()
 
 void USLEnemyBrainComponent::EndReaction()
 {
+	if (bParryWindow) SetParrying(false);
 	Reaction = ESLReaction::None;
 }
 
