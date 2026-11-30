@@ -12,6 +12,8 @@ namespace SLGameplayTags
 	UE_DEFINE_GAMEPLAY_TAG(State_Staggered, "State.Staggered");
 	UE_DEFINE_GAMEPLAY_TAG(State_Down, "State.Down");
 	UE_DEFINE_GAMEPLAY_TAG(State_GuardRegenDelay, "State.GuardRegenDelay");
+	UE_DEFINE_GAMEPLAY_TAG(State_Attack_Light_Windup, "State.Attack.Light.Windup");
+	UE_DEFINE_GAMEPLAY_TAG(State_Attack_Heavy_Windup, "State.Attack.Heavy.Windup");
 
 	UE_DEFINE_GAMEPLAY_TAG(Ability_Attack, "Ability.Attack");
 	UE_DEFINE_GAMEPLAY_TAG(Ability_Dodge, "Ability.Dodge");

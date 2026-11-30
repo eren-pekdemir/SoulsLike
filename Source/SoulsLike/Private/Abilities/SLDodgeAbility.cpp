@@ -21,7 +21,7 @@ void USLDodgeAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
 	ASLCharacterBase* Character = Cast<ASLCharacterBase>(ActorInfo->AvatarActor.Get());
 	if (!Character) { EndAbility(Handle, ActorInfo, ActivationInfo, true, true); return; }
 
-	const FVector Input = Character->GetLastMovementInputVector();
+	const FVector Input = Character->GetDodgeInput();
 	
 	if (DirectionalMontages.Num() != 8 || !CommitAbility(Handle, ActorInfo, ActivationInfo))
 	{

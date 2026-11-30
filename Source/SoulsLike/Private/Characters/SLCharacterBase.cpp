@@ -191,7 +191,11 @@ void ASLCharacterBase::BeginPlay()
 	Super::BeginPlay();
 	
 	AbilitySystem->InitAbilityActorInfo(this, this);
-	
+
+	// Can, karakter başına Blueprint'ten (önce üst sınır, sonra değer: clamp'e takılmasın)
+	AbilitySystem->SetNumericAttributeBase(USLAttributeSet::GetMaxHealthAttribute(), StartingHealth);
+	AbilitySystem->SetNumericAttributeBase(USLAttributeSet::GetHealthAttribute(), StartingHealth);
+
 	for (auto AbilityClass : StartupAbilities)
 	{
 		AbilitySystem->GiveAbility(FGameplayAbilitySpec(AbilityClass, 1));

@@ -6,8 +6,20 @@
 #include "Components/ActorComponent.h"
 #include "SLEnemyBrainComponent.generated.h"
 
+class UAbilitySystemComponent;
+class UGameplayAbility;
 class USLEnemyPersonality;
 class USLMeleeAttackAbility;
+
+// Oyuncunun saldırısına verilen tepki
+UENUM()
+enum class ESLReaction : uint8
+{
+	None,
+	Noticing,   // hazırlığı gördü, tepki süresi doluyor
+	Blocking,
+	Dodging
+};
 
 // Düşmanın bildiği bir saldırı ve ne zaman kullanılacağı
 USTRUCT(BlueprintType)
@@ -43,6 +55,10 @@ struct FSLEnemyAttack
  * Düşmanın savaş kararları: ne zaman saldıracağı ve hangi saldırıyı seçeceği.
  * StateTree görevleri bunu sorar (SL Combat Movement: "saldırmalı mıyım", SL Melee Attack: "hangisi").
  * Seçim: menzil + bekleme süresi + ağırlık; son kullanılan saldırı tekrarlanmasın diye cezalandırılır.
+ *
+ * Oyuncuyu okuma: oyuncudaki State.Attack.*.Windup tag'ini her karede izler. Görünce tepki süresi
+ * kadar bekler, sonra kişiliğine göre bloklar ya da kaçar. Oyuncunun saldırısı bitince
+ * PunishChance ile hemen karşı saldırıya geçer.
  */
 UCLASS(ClassGroup = (SoulsLike), meta = (BlueprintSpawnableComponent))
 class SOULSLIKE_API USLEnemyBrainComponent : public UActorComponent
@@ -74,13 +90,44 @@ public:
 
 	float GetTimeUntilNextAttack() const;
 
+	// Saldırı durumu başladı: saldırırken oyuncuya tepki verilmez (yarıda bırakmasın)
+	void NotifyAttackStarted() { bAttacking = true; }
+
+	ESLReaction GetReaction() const { return Reaction; }
+
+	// Blokluyor ya da kaçıyor: bu sırada yürümez (montaj tam gövde, ayak kayar)
+	bool IsReacting() const { return Reaction == ESLReaction::Blocking || Reaction == ESLReaction::Dodging; }
+
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType,
+		FActorComponentTickFunction* ThisTickFunction) override;
+
 	// Uzaktaki hedefe saldırı için en fazla bu kadar yürünür (cm): MaxRange + bu
 	UPROPERTY(EditDefaultsOnly, Category = "Brain", meta = (ClampMin = "0"))
 	float MaxApproachDistance = 350.f;
 
 protected:
+	virtual void BeginPlay() override;
+
 	UPROPERTY(EditDefaultsOnly, Category = "Brain")
 	TObjectPtr<USLEnemyPersonality> Personality;
+
+	// Oyuncu bu mesafeden uzaktaysa ya da bize dönük değilse saldırısına tepki verilmez (cm, derece)
+	UPROPERTY(EditDefaultsOnly, Category = "Brain|Reading", meta = (ClampMin = "0"))
+	float ReactRange = 450.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Brain|Reading", meta = (ClampMin = "0", ClampMax = "180"))
+	float ReactMaxAngle = 60.f;
+
+	// Kaçış için yanda/arkada bu kadar boş NavMesh gerekir (cm)
+	UPROPERTY(EditDefaultsOnly, Category = "Brain|Reading", meta = (ClampMin = "0"))
+	float DodgeClearance = 250.f;
+
+	// Blok, oyuncunun saldırısı bitse de en az bu kadar, en fazla şu kadar tutulur (sn)
+	UPROPERTY(EditDefaultsOnly, Category = "Brain|Reading", meta = (ClampMin = "0"))
+	float MinBlockTime = 0.4f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Brain|Reading", meta = (ClampMin = "0"))
+	float MaxBlockTime = 2.5f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Brain")
 	TArray<FSLEnemyAttack> Attacks;
@@ -93,6 +140,27 @@ private:
 	float Now() const;
 	float RollAttackInterval(float Scale) const;
 	bool IsReady(int32 Index, float Distance, bool bAllowApproach) const;
+
+	// --- Okuma ---
+	void UpdateReading(const AActor* Target, const UAbilitySystemComponent* TargetASC);
+	void React(const AActor* Target, bool bHeavy);
+	bool TryBlock();
+	bool TryDodge(const AActor* Target);
+	void StopBlocking();
+	void EndReaction();
+	bool IsFacingUs(const AActor* Target) const;
+	bool IsAbilityActive(TSubclassOf<UGameplayAbility> AbilityClass) const;
+	bool ActivateAbilityOfClass(TSubclassOf<UGameplayAbility> AbilityClass) const;
+	AActor* GetTarget() const;
+
+	ESLReaction Reaction = ESLReaction::None;
+	float ReactAt = 0.f;
+	float ReactionStart = 0.f;
+	bool bNoticedHeavy = false;
+	bool bPrevTargetWindup = false;
+	bool bPrevTargetAttacking = false;
+	bool bReactedToThisAttack = false;
+	bool bAttacking = false;
 
 	float NextAttackTime = 0.f;
 	int32 LastAttackIndex = INDEX_NONE;

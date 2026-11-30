@@ -5,6 +5,7 @@
 #include "SLGameplayTags.h"
 
 #include "AbilitySystemComponent.h"
+#include "GameFramework/Pawn.h"
 
 bool USLGameplayAbility::CanActivateAbility(const FGameplayAbilitySpecHandle Handle,
                                             const FGameplayAbilityActorInfo* ActorInfo, const FGameplayTagContainer* SourceTags,
@@ -29,4 +30,15 @@ bool USLGameplayAbility::CanActivateAbility(const FGameplayAbilitySpecHandle Han
 		SLGameplayTags::State_Window_Cancel);
 
 	return !bBusy || bCancelOpen;
+}
+
+bool USLGameplayAbility::CheckCost(const FGameplayAbilitySpecHandle Handle,
+	const FGameplayAbilityActorInfo* ActorInfo, FGameplayTagContainer* OptionalRelevantTags) const
+{
+	const APawn* Pawn = ActorInfo ? Cast<APawn>(ActorInfo->AvatarActor.Get()) : nullptr;
+	if (Pawn && !Pawn->IsPlayerControlled())
+	{
+		return true;
+	}
+	return Super::CheckCost(Handle, ActorInfo, OptionalRelevantTags);
 }

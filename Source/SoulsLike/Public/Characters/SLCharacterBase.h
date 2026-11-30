@@ -26,6 +26,12 @@ public:
 	ASLCharacterBase();
 	
 	virtual bool IsStrafing() const { return false; }
+
+	// Kaçışın yönü (dünya). Oyuncu: son yön girdisi. Düşman: beyninin seçtiği yön.
+	virtual FVector GetDodgeInput() const { return GetLastMovementInputVector(); }
+
+	// Bloklarken önden gelen hafif saldırıyı savuşturma olasılığı (düşman kişiliği verir)
+	void SetParryChance(float Chance) { ParryChance = FMath::Clamp(Chance, 0.f, 1.f); }
 	
 	UStaticMeshComponent* GetWeaponMesh() const { return WeaponMesh; }
 	
@@ -69,6 +75,10 @@ protected:
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<USLAttributeSet> Attributes;
 	
+	// Başlangıç canı (Health ve MaxHealth)
+	UPROPERTY(EditDefaultsOnly, Category = "Health", meta = (ClampMin = "1"))
+	float StartingHealth = 100.f;
+
 	UPROPERTY(EditDefaultsOnly, Category = "Abilities")
 	TArray<TSubclassOf<UGameplayAbility>> StartupAbilities;
 	

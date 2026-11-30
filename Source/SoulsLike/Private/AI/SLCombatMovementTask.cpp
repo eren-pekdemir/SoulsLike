@@ -117,9 +117,9 @@ bool FSLCombatMovementTask::Update(FInstanceDataType& Data, float DeltaTime)
 		return false;
 	}
 
-	// Sendeleme, yere düşme, vurulma: animasyon oynarken yürümesin (kayar)
+	// Sendeleme, yere düşme, vurulma, blok, kaçış: animasyon oynarken yürümesin (kayar)
 	const USLEnemyBrainComponent* Brain = GetBrain(Controller);
-	if (Brain && Brain->IsBusy())
+	if (Brain && (Brain->IsBusy() || Brain->IsReacting()))
 	{
 		Controller->StopMovement();
 		DrawDebug(Data, FVector::Dist2D(Character->GetActorLocation(), Data.Target->GetActorLocation()));
@@ -262,10 +262,12 @@ void FSLCombatMovementTask::DrawDebug(const FInstanceDataType& Data, float Dist)
 	{
 		const USLAttackTokenSubsystem* Tokens = USLAttackTokenSubsystem::Get(Pawn);
 		const bool bTokenFree = Tokens && Tokens->CanAcquire(Pawn);
+		static const TCHAR* ReactionNames[] = { TEXT("-"), TEXT("fark etti"), TEXT("blok"), TEXT("kacis") };
+		const int32 ReactionIndex = FMath::Clamp(static_cast<int32>(Brain->GetReaction()), 0, 3);
 		BrainText = Brain->IsBusy()
 			? FString(TEXT("mesgul (sendeleme/vurulma)"))
-			: FString::Printf(TEXT("saldiri %.1fs  jeton %s"), Brain->GetTimeUntilNextAttack(),
-				bTokenFree ? TEXT("bos") : TEXT("dolu"));
+			: FString::Printf(TEXT("saldiri %.1fs  jeton %s  tepki %s"), Brain->GetTimeUntilNextAttack(),
+				bTokenFree ? TEXT("bos") : TEXT("dolu"), ReactionNames[ReactionIndex]);
 	}
 	const FString Text = FString::Printf(TEXT("%s  %.0f cm  %.1fs\n%s"),
 		ModeName(Data.Mode), Dist, FMath::Max(Data.ModeTimeLeft, 0.f), *BrainText);

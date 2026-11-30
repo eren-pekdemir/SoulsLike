@@ -8,7 +8,6 @@
 
 /**
  * Düşmanın karakteri: aynı kod, farklı ayarlar (temkinli kılıç ustası, saldırgan haydut).
- * Oyuncuyu okuma ayarları (tepki süresi, blok/parry/kaçış olasılıkları) Parça 4'te eklenecek.
  */
 UCLASS(BlueprintType)
 class SOULSLIKE_API USLEnemyPersonality : public UPrimaryDataAsset
@@ -31,4 +30,26 @@ public:
 	// Oyuncuyu ilk gördüğünde ilk saldırıdan önce bekleme oranı (AttackInterval'ın katı)
 	UPROPERTY(EditDefaultsOnly, Category = "Attack", meta = (ClampMin = "0", ClampMax = "2"))
 	float FirstAttackDelayScale = 0.5f;
+
+	// --- Oyuncuyu okuma ---
+	// Oyuncunun saldırı hazırlığını fark etme süresi (sn, rastgele aralık). İnsan gibi: 0,2-0,4.
+	// Hazırlığı bundan kısa saldırılara tepki veremez.
+	UPROPERTY(EditDefaultsOnly, Category = "Reading")
+	FVector2D ReactionTime = FVector2D(0.2f, 0.4f);
+
+	// Hafif saldırıya blokla karşılık verme olasılığı
+	UPROPERTY(EditDefaultsOnly, Category = "Reading", meta = (ClampMin = "0", ClampMax = "1"))
+	float BlockChance = 0.5f;
+
+	// Bloklarken hafif saldırıyı savuşturma olasılığı (savuşturulan oyuncu sendeler)
+	UPROPERTY(EditDefaultsOnly, Category = "Reading", meta = (ClampMin = "0", ClampMax = "1"))
+	float ParryChance = 0.15f;
+
+	// Ağır saldırıdan kaçma olasılığı (hafif saldırıya bunun yarısı)
+	UPROPERTY(EditDefaultsOnly, Category = "Reading", meta = (ClampMin = "0", ClampMax = "1"))
+	float DodgeChance = 0.4f;
+
+	// Blok ya da kaçıştan sonra oyuncunun saldırısı bitince hemen karşı saldırı olasılığı
+	UPROPERTY(EditDefaultsOnly, Category = "Reading", meta = (ClampMin = "0", ClampMax = "1"))
+	float PunishChance = 0.6f;
 };

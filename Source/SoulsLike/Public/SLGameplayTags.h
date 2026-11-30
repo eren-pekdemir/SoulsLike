@@ -21,6 +21,10 @@ namespace SLGameplayTags
 	
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_HitReact);
 
+	// Saldırı hazırlığı: montaj başından kılıç vurmaya başlayana kadar (yapay zekâ bunu "görür")
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Attack_Light_Windup);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Attack_Heavy_Windup);
+
 	// Yetenek türleri
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Attack);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Dodge);

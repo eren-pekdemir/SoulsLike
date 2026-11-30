@@ -106,6 +106,17 @@ private:
 		std::initializer_list<const ASLCharacterBase*> Characters);
 	FDelegateHandle WeaponHitHandle;
 
+	// Hazırlık: montaj başından ilk WeaponTrace penceresine kadar sahibine Windup tag'i konur.
+	// Montajlara elle bir şey eklemek gerekmez; yapay zekâ bu tag'i görüp tepki verir.
+	void BeginWindup(const UAnimMontage* Montage);
+	void EndWindup();
+	FGameplayTag GetWindupTag() const;
+
+	// Montajda kılıcın vurmaya başladığı an (sn, oynatma hızı hesaba katılmış). Yoksa -1.
+	static float FindFirstHitTime(const UAnimMontage* Montage);
+
+	FTimerHandle WindupTimer;
+
 	UPROPERTY() TObjectPtr<UAbilityTask_PlayMontageAndWait> MontageTask;
 
 	int32 ComboIndex = 0;

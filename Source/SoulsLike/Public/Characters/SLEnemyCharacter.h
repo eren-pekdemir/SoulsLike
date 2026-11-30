@@ -31,6 +31,11 @@ public:
 
 	USLEnemyBrainComponent* GetBrain() const { return Brain; }
 
+	virtual FVector GetDodgeInput() const override { return PendingDodgeDirection; }
+
+	// Beyin kaçmadan hemen önce yönü verir (dünya, yatay)
+	void SetDodgeDirection(const FVector& Direction) { PendingDodgeDirection = Direction.GetSafeNormal2D(); }
+
 protected:
 	// Savaş kararları: saldırı listesi, kişilik, bekleme süreleri
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "AI")
@@ -45,6 +50,7 @@ protected:
 	float CombatWalkSpeed = 160.f;   // strafe blend space'indeki yürüme hızı (~150-164)
 
 	bool bCombatFacing = false;
+	FVector PendingDodgeDirection = FVector::ZeroVector;
 	float DefaultWalkSpeed = 0.f;
 
 	// Called when the game starts or when spawned

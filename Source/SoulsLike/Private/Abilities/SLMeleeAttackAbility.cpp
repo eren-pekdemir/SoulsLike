@@ -12,6 +12,9 @@
 #include "Abilities/SLFinisherAbility.h"
 #include "Characters/SLCharacterBase.h"
 #include "Combat/SLCombatComponent.h"
+#include "Animation/AnimMontage.h"
+#include "Animation/SLAnimNotifyState_WeaponTrace.h"
+#include "TimerManager.h"
 #include "Camera/CameraShakeBase.h"
 #include "GameFramework/PlayerController.h"
 #include "MotionWarpingComponent.h"
@@ -75,6 +78,8 @@ void USLMeleeAttackAbility::EndAbility(const FGameplayAbilitySpecHandle Handle,
 	const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo,
 	bool bReplicateEndAbility, bool bWasCancelled)
 {
+	EndWindup();
+
 	if (AActor* Avatar = GetAvatarActorFromActorInfo())
 	{
 		if (USLCombatComponent* CombatComp = Avatar->FindComponentByClass<USLCombatComponent>())
@@ -90,13 +95,6 @@ void USLMeleeAttackAbility::EndAbility(const FGameplayAbilitySpecHandle Handle,
 bool USLMeleeAttackAbility::CheckCost(const FGameplayAbilitySpecHandle Handle,
                                       const FGameplayAbilityActorInfo* ActorInfo, FGameplayTagContainer* OptionalRelevantTags) const
 {
-	// Düşmanların staminası yok: ne zaman saldıracağına beyni karar verir
-	const APawn* Pawn = Cast<APawn>(ActorInfo->AvatarActor.Get());
-	if (Pawn && !Pawn->IsPlayerControlled())
-	{
-		return true;
-	}
-
 	const USLAttributeSet* Set = ActorInfo->AbilitySystemComponent->GetSet<USLAttributeSet>();
 	if (Set && Set->GetStamina() > 0.f)
 	{
@@ -116,6 +114,8 @@ void USLMeleeAttackAbility::PlayStep(int32 Index)
 	}
 
 	UpdateWarpTarget(Steps[Index]);
+
+	BeginWindup(Steps[Index].Montage);
 
 	MontageTask = UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(this, NAME_None, Steps[Index].Montage);
 	MontageTask->OnCompleted.AddDynamic(this, &USLMeleeAttackAbility::OnMontageFinished);
@@ -311,5 +311,89 @@ void USLMeleeAttackAbility::UpdateWarpTarget(const FSLAttackStep& Step) const
 		GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Green,
 			FString::Printf(TEXT("Miknatis: %s, mesafe %.0f, gidilecek %.0f"), *Target->GetName(), Dist,
 				FVector::Dist2D(Avatar->GetActorLocation(), WarpLocation)));
+	}
+}
+
+FGameplayTag USLMeleeAttackAbility::GetWindupTag() const
+{
+	switch (AttackType)
+	{
+	case ESLAttackType::Light: return SLGameplayTags::State_Attack_Light_Windup;
+	case ESLAttackType::Heavy: return SLGameplayTags::State_Attack_Heavy_Windup;
+	default:                   return FGameplayTag();
+	}
+}
+
+float USLMeleeAttackAbility::FindFirstHitTime(const UAnimMontage* Montage)
+{
+	if (!Montage) return -1.f;
+
+	// Önce montajın kendi notify'ları
+	float First = TNumericLimits<float>::Max();
+	for (const FAnimNotifyEvent& Notify : Montage->Notifies)
+	{
+		if (Notify.NotifyStateClass && Notify.NotifyStateClass->IsA<USLAnimNotifyState_WeaponTrace>())
+		{
+			First = FMath::Min(First, Notify.GetTriggerTime());
+		}
+	}
+
+	// Yoksa montajın içindeki animasyonlara konmuş olabilir: segment başlangıcına göre kaydır
+	if (First == TNumericLimits<float>::Max())
+	{
+		for (const FSlotAnimationTrack& Slot : Montage->SlotAnimTracks)
+		{
+			for (const FAnimSegment& Segment : Slot.AnimTrack.AnimSegments)
+			{
+				const UAnimSequenceBase* Anim = Segment.GetAnimReference();
+				if (!Anim) continue;
+				for (const FAnimNotifyEvent& Notify : Anim->Notifies)
+				{
+					if (!Notify.NotifyStateClass || !Notify.NotifyStateClass->IsA<USLAnimNotifyState_WeaponTrace>()) continue;
+					const float Local = Notify.GetTriggerTime();
+					if (Local < Segment.AnimStartTime || Local > Segment.AnimEndTime) continue;
+					const float Rate = FMath::Max(FMath::Abs(Segment.AnimPlayRate), KINDA_SMALL_NUMBER);
+					First = FMath::Min(First, Segment.StartPos + (Local - Segment.AnimStartTime) / Rate);
+				}
+			}
+		}
+	}
+
+	if (First == TNumericLimits<float>::Max()) return -1.f;
+	return First / FMath::Max(Montage->RateScale, KINDA_SMALL_NUMBER);
+}
+
+void USLMeleeAttackAbility::BeginWindup(const UAnimMontage* Montage)
+{
+	EndWindup();
+
+	UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo();
+	const FGameplayTag Tag = GetWindupTag();
+	const float HitTime = FindFirstHitTime(Montage);
+	if (!ASC || !Tag.IsValid() || HitTime <= 0.f)
+	{
+		if (Montage && HitTime < 0.f)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("%s: WeaponTrace penceresi yok, hazirlik (windup) yapay zekaya gorunmez"),
+				*Montage->GetName());
+		}
+		return;
+	}
+
+	ASC->SetLooseGameplayTagCount(Tag, 1);
+	GetWorld()->GetTimerManager().SetTimer(WindupTimer, FTimerDelegate::CreateUObject(this, &USLMeleeAttackAbility::EndWindup),
+		HitTime, false);
+}
+
+void USLMeleeAttackAbility::EndWindup()
+{
+	if (const UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(WindupTimer);
+	}
+	if (UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo())
+	{
+		ASC->SetLooseGameplayTagCount(SLGameplayTags::State_Attack_Light_Windup, 0);
+		ASC->SetLooseGameplayTagCount(SLGameplayTags::State_Attack_Heavy_Windup, 0);
 	}
 }

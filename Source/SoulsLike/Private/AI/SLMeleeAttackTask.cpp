@@ -60,6 +60,7 @@ EStateTreeRunStatus FSLMeleeAttackTask::EnterState(FStateTreeExecutionContext& C
 
 	Data.AttackIndex = Index;
 	Data.ComboSteps = Brain->RollComboSteps(Index);
+	Brain->NotifyAttackStarted();
 	Data.SavedWalkSpeed = Character->GetCharacterMovement()->MaxWalkSpeed;
 
 	// Zaten menzildeyse aynı karede başlasın
