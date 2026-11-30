@@ -4,6 +4,8 @@
 #include "Public/Characters/SLEnemyCharacter.h"
 
 #include "AbilitySystemComponent.h"
+#include "AI/SLAIController.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "SLGameplayTags.h"
 #include "Engine/Engine.h"
 #include "TimerManager.h"
@@ -20,12 +22,33 @@ ASLEnemyCharacter::ASLEnemyCharacter()
 
 	// Gard kırma ağır vuruşla yapılır; bir ağır vuruş daha yetişsin diye pencere uzun
 	StaggerDuration = 3.f;
+
+	// Sahneye konan ya da sonradan doğan her düşmanı yapay zekâ yönetir
+	AIControllerClass = ASLAIController::StaticClass();
+	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
+
+	// Controller'ın yönünü (odağı) yumuşakça takip et; savaş dışında gittiği yöne döner
+	bUseControllerRotationYaw = false;
+	GetCharacterMovement()->bOrientRotationToMovement = true;
+	GetCharacterMovement()->RotationRate = FRotator(0.f, 540.f, 0.f);
+}
+
+void ASLEnemyCharacter::SetCombatFacing(bool bInCombat)
+{
+	bCombatFacing = bInCombat;
+
+	UCharacterMovementComponent* Move = GetCharacterMovement();
+	Move->bOrientRotationToMovement = !bInCombat;
+	Move->bUseControllerDesiredRotation = bInCombat;
+	Move->MaxWalkSpeed = bInCombat ? CombatWalkSpeed : DefaultWalkSpeed;
 }
 
 // Called when the game starts or when spawned
 void ASLEnemyCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+
+	DefaultWalkSpeed = GetCharacterMovement()->MaxWalkSpeed;
 
 	if (bDebugAlwaysBlock)
 	{

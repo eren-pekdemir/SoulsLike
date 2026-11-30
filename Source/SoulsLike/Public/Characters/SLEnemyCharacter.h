@@ -7,6 +7,8 @@
 #include "Combat/SLLockOnTargetInterface.h"
 #include "SLEnemyCharacter.generated.h"
 
+class UStateTree;
+
 UCLASS()
 class SOULSLIKE_API ASLEnemyCharacter : public ASLCharacterBase, public ISLLockOnTargetInterface
 {
@@ -16,7 +18,25 @@ public:
 	// Sets default values for this character's properties
 	ASLEnemyCharacter();
 
+	UStateTree* GetStateTree() const { return BehaviorStateTree; }
+
+	// Hedef varken: hareket yönüne değil kontrol yönüne (hedefe) döner, strafe animasyonu oynar
+	void SetCombatFacing(bool bInCombat);
+
+	virtual bool IsStrafing() const override { return bCombatFacing; }
+
 protected:
+	// Bu düşmanın davranışı (StateTree, şema: StateTree AI Component). Boss kendi ağacını kullanır.
+	UPROPERTY(EditDefaultsOnly, Category = "AI")
+	TObjectPtr<UStateTree> BehaviorStateTree;
+
+	// Savaşta yürüme hızı (strafe); savaş dışı hız karakterin varsayılan MaxWalkSpeed'i
+	UPROPERTY(EditDefaultsOnly, Category = "AI", meta = (ClampMin = "0"))
+	float CombatWalkSpeed = 160.f;   // strafe blend space'indeki yürüme hızı (~150-164)
+
+	bool bCombatFacing = false;
+	float DefaultWalkSpeed = 0.f;
+
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
 	
