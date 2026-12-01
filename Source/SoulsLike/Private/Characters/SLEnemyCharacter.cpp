@@ -6,6 +6,9 @@
 #include "AbilitySystemComponent.h"
 #include "AI/SLAIController.h"
 #include "AI/SLEnemyBrainComponent.h"
+#include "Components/WidgetComponent.h"
+#include "UI/SLEnemyStatusWidget.h"
+#include "UI/SLLockDotWidget.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "SLGameplayTags.h"
 #include "Engine/Engine.h"
@@ -25,6 +28,22 @@ ASLEnemyCharacter::ASLEnemyCharacter()
 	StaggerDuration = 3.f;
 
 	Brain = CreateDefaultSubobject<USLEnemyBrainComponent>(TEXT("Brain"));
+
+	StatusWidget = CreateDefaultSubobject<UWidgetComponent>(TEXT("StatusWidget"));
+	StatusWidget->SetupAttachment(GetRootComponent());
+	StatusWidget->SetRelativeLocation(FVector(0.f, 0.f, 120.f));
+	StatusWidget->SetWidgetSpace(EWidgetSpace::Screen);
+	StatusWidget->SetDrawAtDesiredSize(true);
+	StatusWidget->SetWidgetClass(USLEnemyStatusWidget::StaticClass());
+	StatusWidget->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	LockDotWidget = CreateDefaultSubobject<UWidgetComponent>(TEXT("LockDotWidget"));
+	LockDotWidget->SetupAttachment(GetRootComponent());
+	LockDotWidget->SetRelativeLocation(FVector(0.f, 0.f, 40.f));
+	LockDotWidget->SetWidgetSpace(EWidgetSpace::Screen);
+	LockDotWidget->SetDrawAtDesiredSize(true);
+	LockDotWidget->SetWidgetClass(USLLockDotWidget::StaticClass());
+	LockDotWidget->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
 	// Sahneye konan ya da sonradan doğan her düşmanı yapay zekâ yönetir
 	AIControllerClass = ASLAIController::StaticClass();
@@ -52,6 +71,16 @@ void ASLEnemyCharacter::BeginPlay()
 	Super::BeginPlay();
 
 	DefaultWalkSpeed = GetCharacterMovement()->MaxWalkSpeed;
+
+	// Widget'lar bileşenlerin BeginPlay'inde oluşur: kime ait olduklarını söyle
+	if (USLEnemyStatusWidget* Status = Cast<USLEnemyStatusWidget>(StatusWidget->GetUserWidgetObject()))
+	{
+		Status->SetEnemy(this);
+	}
+	if (USLLockDotWidget* Dot = Cast<USLLockDotWidget>(LockDotWidget->GetUserWidgetObject()))
+	{
+		Dot->SetOwnerActor(this);
+	}
 
 	if (bDebugAlwaysBlock)
 	{

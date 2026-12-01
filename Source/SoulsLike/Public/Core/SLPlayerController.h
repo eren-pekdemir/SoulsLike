@@ -7,6 +7,7 @@
 #include "SLPlayerController.generated.h"
 
 class UInputMappingContext;
+class USLPlayerHUDWidget;
 /**
  * 
  */
@@ -20,6 +21,16 @@ protected:
 	
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TObjectPtr<UInputMappingContext> DefaultMappingContext;
+
+	// Ekran: can ve stamina. Varsayılan C++ sınıfı yeterli; görünüm değişecekse bir alt sınıf verilebilir.
+	UPROPERTY(EditDefaultsOnly, Category = "UI")
+	TSubclassOf<USLPlayerHUDWidget> HUDWidgetClass;
+
+	UPROPERTY()
+	TObjectPtr<USLPlayerHUDWidget> HUDWidget;
+
+public:
+	ASLPlayerController();
 	
 	
 	

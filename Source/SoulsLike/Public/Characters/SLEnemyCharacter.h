@@ -9,6 +9,7 @@
 
 class UStateTree;
 class USLEnemyBrainComponent;
+class UWidgetComponent;
 
 UCLASS()
 class SOULSLIKE_API ASLEnemyCharacter : public ASLCharacterBase, public ISLLockOnTargetInterface
@@ -40,6 +41,14 @@ protected:
 	// Savaş kararları: saldırı listesi, kişilik, bekleme süreleri
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "AI")
 	TObjectPtr<USLEnemyBrainComponent> Brain;
+
+	// Kafanın üstünde can ve denge barı (ekran uzayında, kilitliyken ya da dövüşürken görünür)
+	UPROPERTY(VisibleAnywhere, Category = "UI")
+	TObjectPtr<UWidgetComponent> StatusWidget;
+
+	// Göğüste kilit göstergesi (GetLockOnLocation ile aynı yükseklik)
+	UPROPERTY(VisibleAnywhere, Category = "UI")
+	TObjectPtr<UWidgetComponent> LockDotWidget;
 
 	// Bu düşmanın davranışı (StateTree, şema: StateTree AI Component). Boss kendi ağacını kullanır.
 	UPROPERTY(EditDefaultsOnly, Category = "AI")
