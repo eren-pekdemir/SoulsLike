@@ -64,9 +64,13 @@ void USLMeleeAttackAbility::ActivateAbility(const FGameplayAbilitySpecHandle Han
 		TraceEndedHandle = CombatComp->OnWeaponTraceEnded.AddUObject(this, &USLMeleeAttackAbility::OpenCancelWindow);
 	}
 
-	// Atılma saldırısı kaçışın içinden başladıysa kaçışı bitir
+	// Atılma saldırısı kaçışın içinden başladıysa kaçışı bitir; hız bulanıklığı
 	if (bCanInterruptDodge)
 	{
+		if (USLCombatMomentSubsystem* Moments = USLCombatMomentSubsystem::Get(GetAvatarActorFromActorInfo()))
+		{
+			Moments->PlayZoomBlur(GetAvatarActorFromActorInfo());
+		}
 		if (UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo())
 		{
 			for (const FGameplayAbilitySpec& Spec : ASC->GetActivatableAbilities())
@@ -247,7 +251,7 @@ void USLMeleeAttackAbility::OnWeaponHit(AActor* Target, const FHitResult& Hit)
 		TargetASC->ExecuteGameplayCue(SLGameplayTags::GameplayCue_Parry, CueParams);
 		if (USLCombatMomentSubsystem* Moments = USLCombatMomentSubsystem::Get(Avatar))
 		{
-			Moments->PlayParryMoment(Avatar, TargetChar, ParryStop);
+			Moments->PlayParryMoment(Avatar, TargetChar, ParryStop, FVector(Hit.ImpactPoint));
 		}
 		return;
 	}
@@ -262,7 +266,7 @@ void USLMeleeAttackAbility::OnWeaponHit(AActor* Target, const FHitResult& Hit)
 		TargetASC->ExecuteGameplayCue(SLGameplayTags::GameplayCue_GuardBreak, CueParams);
 		if (USLCombatMomentSubsystem* Moments = USLCombatMomentSubsystem::Get(Avatar))
 		{
-			Moments->PlayGuardBreakMoment(Avatar, Step.HitStop);
+			Moments->PlayGuardBreakMoment(Avatar, Step.HitStop, FVector(Hit.ImpactPoint));
 		}
 		return;
 	}

@@ -20,10 +20,16 @@ public:
 	static USLCombatMomentSubsystem* Get(const UObject* WorldContext);
 
 	// HitStopDuration: parry'nin kendi donması; slow-mo bu bittikten sonra başlar (aynı anda olursa donma uzar)
-	void PlayParryMoment(const AActor* Attacker, const AActor* Defender, float HitStopDuration);
+	void PlayParryMoment(const AActor* Attacker, const AActor* Defender, float HitStopDuration, const FVector& Location);
 
 	// Yalnızca oyuncu saldırırken (düşmanın gardını kırdı)
-	void PlayGuardBreakMoment(const AActor* Attacker, float HitStopDuration);
+	void PlayGuardBreakMoment(const AActor* Attacker, float HitStopDuration, const FVector& Location);
+
+	// Vuruş çakması (Impact Frame) bu noktada; bekleme süresindeyse atlanır
+	void PlayImpactFrame(const FVector& Location);
+
+	// Hız bulanıklığı (Zoom Blur): oyuncunun atılma anı
+	void PlayZoomBlur(const AActor* Source);
 
 	// Oyuncunun isabet eden ağır vuruşu: yalnızca kamera itmesi
 	void PlayHeavyHitMoment(const AActor* Attacker);
@@ -38,6 +44,8 @@ private:
 
 	float PendingDilation = 1.f;
 	float PendingTime = 0.f;
+
+	float LastImpactFrameTime = -100.f;
 
 	FTimerHandle StartTimer;
 	FTimerHandle StopTimer;

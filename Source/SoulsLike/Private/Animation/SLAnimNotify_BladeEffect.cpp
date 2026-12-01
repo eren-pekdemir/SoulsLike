@@ -6,6 +6,7 @@
 #include "Camera/CameraShakeBase.h"
 #include "Characters/SLCharacterBase.h"
 #include "Combat/SLCombatComponent.h"
+#include "Combat/SLCombatMomentSubsystem.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -44,6 +45,14 @@ void USLAnimNotify_BladeEffect::Notify(USkeletalMeshComponent* MeshComp, UAnimSe
 	}
 
 	ApplyImpact(Owner, Location);
+
+	if (bImpactFrame && Cast<ASLCharacterBase>(Owner))   // montaj önizlemesinde değil
+	{
+		if (USLCombatMomentSubsystem* Moments = USLCombatMomentSubsystem::Get(Owner))
+		{
+			Moments->PlayImpactFrame(Location);
+		}
+	}
 }
 
 void USLAnimNotify_BladeEffect::ApplyImpact(AActor* Owner, const FVector& BladePoint) const

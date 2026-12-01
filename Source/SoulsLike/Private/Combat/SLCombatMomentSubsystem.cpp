@@ -5,6 +5,8 @@
 
 #include "Camera/PlayerCameraManager.h"
 #include "Camera/SLCameraRigComponent.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "Combat/SLCombatFeelSettings.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
@@ -27,23 +29,52 @@ USLCombatMomentSubsystem* USLCombatMomentSubsystem::Get(const UObject* WorldCont
 	return World ? World->GetSubsystem<USLCombatMomentSubsystem>() : nullptr;
 }
 
-void USLCombatMomentSubsystem::PlayParryMoment(const AActor* Attacker, const AActor* Defender, float HitStopDuration)
+void USLCombatMomentSubsystem::PlayParryMoment(const AActor* Attacker, const AActor* Defender, float HitStopDuration,
+	const FVector& Location)
 {
 	if (!IsPlayer(Attacker) && !IsPlayer(Defender)) return;
+	PlayImpactFrame(Location);
 
 	const USLCombatFeelSettings* Settings = GetDefault<USLCombatFeelSettings>();
 	KickPlayerCamera(Settings->ParryFovKick);
 	PlayMoment(Settings->ParrySlowMoDilation, Settings->ParrySlowMoTime, Settings->ParryFlashAlpha, HitStopDuration);
 }
 
-void USLCombatMomentSubsystem::PlayGuardBreakMoment(const AActor* Attacker, float HitStopDuration)
+void USLCombatMomentSubsystem::PlayGuardBreakMoment(const AActor* Attacker, float HitStopDuration,
+	const FVector& Location)
 {
 	if (!IsPlayer(Attacker)) return;
+	PlayImpactFrame(Location);
 
 	const USLCombatFeelSettings* Settings = GetDefault<USLCombatFeelSettings>();
 	KickPlayerCamera(Settings->GuardBreakFovKick);
 	PlayMoment(Settings->GuardBreakSlowMoDilation, Settings->GuardBreakSlowMoTime, Settings->GuardBreakFlashAlpha,
 		HitStopDuration);
+}
+
+void USLCombatMomentSubsystem::PlayImpactFrame(const FVector& Location)
+{
+	const USLCombatFeelSettings* Settings = GetDefault<USLCombatFeelSettings>();
+	const float Now = GetWorld()->GetRealTimeSeconds();
+	if (Settings->ImpactFrameEffect.IsNull() || Now - LastImpactFrameTime < Settings->ImpactFrameCooldown) return;
+
+	if (UNiagaraSystem* Effect = Settings->ImpactFrameEffect.LoadSynchronous())
+	{
+		LastImpactFrameTime = Now;
+		UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), Effect, Location);
+	}
+}
+
+void USLCombatMomentSubsystem::PlayZoomBlur(const AActor* Source)
+{
+	if (!IsPlayer(Source)) return;
+	const USLCombatFeelSettings* Settings = GetDefault<USLCombatFeelSettings>();
+	if (Settings->ZoomBlurEffect.IsNull()) return;
+
+	if (UNiagaraSystem* Effect = Settings->ZoomBlurEffect.LoadSynchronous())
+	{
+		UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), Effect, Source->GetActorLocation());
+	}
 }
 
 void USLCombatMomentSubsystem::PlayHeavyHitMoment(const AActor* Attacker)

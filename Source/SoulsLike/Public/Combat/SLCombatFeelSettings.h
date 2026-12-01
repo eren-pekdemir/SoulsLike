@@ -121,6 +121,19 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Guard Break", meta = (ClampMin = "0", ClampMax = "1"))
 	float GuardBreakFlashAlpha = 0.06f;
 
+	// --- Ekran efektleri (Vefects): yalnızca önemli anlar, oyuncu dahilken ---
+	// Vuruş çakması: parry, gard kırılması, bitirici darbesi
+	UPROPERTY(Config, EditAnywhere, Category = "Screen FX")
+	TSoftObjectPtr<UNiagaraSystem> ImpactFrameEffect;
+
+	// İki çakma arasında en az bu kadar (sn): sık olursa etkisini kaybeder
+	UPROPERTY(Config, EditAnywhere, Category = "Screen FX", meta = (ClampMin = "0"))
+	float ImpactFrameCooldown = 0.5f;
+
+	// Hız bulanıklığı: atılma saldırısı
+	UPROPERTY(Config, EditAnywhere, Category = "Screen FX")
+	TSoftObjectPtr<UNiagaraSystem> ZoomBlurEffect;
+
 	// --- Kamera görüş alanı itmesi (derece, oyuncunun kamerası) ---
 	UPROPERTY(Config, EditAnywhere, Category = "Camera Kick", meta = (ClampMin = "0"))
 	float ParryFovKick = 5.f;

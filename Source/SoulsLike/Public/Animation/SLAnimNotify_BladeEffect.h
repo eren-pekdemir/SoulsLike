@@ -58,6 +58,10 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Impact", meta = (ClampMin = "0", ClampMax = "0.5"))
 	float HitStop = 0.f;
 
+	// Bu karede vuruş çakması (Impact Frame, Combat Feel'deki efekt). Bitiricide kılıcın girdiği an.
+	UPROPERTY(EditAnywhere, Category = "Impact")
+	bool bImpactFrame = false;
+
 private:
 	void ApplyImpact(AActor* Owner, const FVector& BladePoint) const;
 };
