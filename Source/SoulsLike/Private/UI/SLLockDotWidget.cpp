@@ -14,7 +14,7 @@ namespace
 {
 	constexpr float DotSize = 9.f;
 	const FLinearColor DotColor(0.95f, 0.92f, 0.85f, 0.95f);
-	constexpr float FadeSpeed = 8.f;
+	constexpr float DotFadeSpeed = 8.f;
 }
 
 TSharedRef<SWidget> USLLockDotWidget::RebuildWidget()
@@ -44,5 +44,5 @@ void USLLockDotWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 	const APawn* Player = GetOwningPlayerPawn();
 	const USLLockOnComponent* Lock = Player ? Player->FindComponentByClass<USLLockOnComponent>() : nullptr;
 	const bool bLocked = Lock && OwnerActor.IsValid() && Lock->GetTarget() == OwnerActor.Get();
-	SetRenderOpacity(FMath::FInterpConstantTo(GetRenderOpacity(), bLocked ? 1.f : 0.f, InDeltaTime, FadeSpeed));
+	SetRenderOpacity(FMath::FInterpConstantTo(GetRenderOpacity(), bLocked ? 1.f : 0.f, InDeltaTime, DotFadeSpeed));
 }

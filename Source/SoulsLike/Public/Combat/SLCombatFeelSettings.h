@@ -57,4 +57,71 @@ public:
 	// Kılıcın dünya yönü her karede bu kullanıcı parametresine verilir (Niagara'da User.BladeDirection, Vector)
 	UPROPERTY(Config, EditAnywhere, Category = "Trail")
 	FName TrailDirectionParameter = TEXT("BladeDirection");
+
+	// --- Parry anı (oyuncu dahilse) ---
+	// Parry donması bitince bu hızda kısa bir yavaşlama (1 = kapalı)
+	UPROPERTY(Config, EditAnywhere, Category = "Parry", meta = (ClampMin = "0.05", ClampMax = "1"))
+	float ParrySlowMoDilation = 0.3f;
+
+	// Yavaşlamanın gerçek süresi (sn)
+	UPROPERTY(Config, EditAnywhere, Category = "Parry", meta = (ClampMin = "0"))
+	float ParrySlowMoTime = 0.3f;
+
+	// Ekran parlaması: başlangıç opaklığı (0 = kapalı), süresi ve rengi
+	UPROPERTY(Config, EditAnywhere, Category = "Parry", meta = (ClampMin = "0", ClampMax = "1"))
+	float ParryFlashAlpha = 0.12f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Parry", meta = (ClampMin = "0"))
+	float ParryFlashTime = 0.15f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Parry")
+	FLinearColor ParryFlashColor = FLinearColor(1.f, 0.93f, 0.8f);
+
+	// --- Gard kırılması anı (oyuncu düşmanın gardını kırdığında) ---
+	// Parry'den hafif: "açtım, şimdi vur" anını vurgular
+	UPROPERTY(Config, EditAnywhere, Category = "Guard Break", meta = (ClampMin = "0.05", ClampMax = "1"))
+	float GuardBreakSlowMoDilation = 0.5f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Guard Break", meta = (ClampMin = "0"))
+	float GuardBreakSlowMoTime = 0.25f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Guard Break", meta = (ClampMin = "0", ClampMax = "1"))
+	float GuardBreakFlashAlpha = 0.06f;
+
+	// --- Düşman sesi ve saldırı ipucu (oyuncuda çalmaz) ---
+	// Saldırı hazırlığında efor sesi ("hah!"): oyuncuya duyulan ipucu
+	UPROPERTY(Config, EditAnywhere, Category = "Enemy Voice")
+	TArray<TSoftObjectPtr<USoundBase>> AttackVoiceSounds;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Enemy Voice")
+	TArray<TSoftObjectPtr<USoundBase>> PainVoiceSounds;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Enemy Voice")
+	TArray<TSoftObjectPtr<USoundBase>> DeathVoiceSounds;
+
+	// Her saldırı adımında efor sesi olasılığı (ağır saldırıda hep çalar)
+	UPROPERTY(Config, EditAnywhere, Category = "Enemy Voice", meta = (ClampMin = "0", ClampMax = "1"))
+	float AttackVoiceChance = 0.6f;
+
+	// Vurulunca acı sesi olasılığı
+	UPROPERTY(Config, EditAnywhere, Category = "Enemy Voice", meta = (ClampMin = "0", ClampMax = "1"))
+	float PainVoiceChance = 0.7f;
+
+	// İki ses arasında en az bu kadar (sn): üst üste binmesin. Ölüm sesi bunu atlar.
+	UPROPERTY(Config, EditAnywhere, Category = "Enemy Voice", meta = (ClampMin = "0"))
+	float VoiceCooldown = 0.7f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Enemy Voice")
+	FVector2D VoicePitchRange = FVector2D(0.95f, 1.05f);
+
+	// Saldırı hazırlığının başında kılıcın ucunda kısa parıltı (Niagara, kendini yok eden)
+	UPROPERTY(Config, EditAnywhere, Category = "Telegraph")
+	TSoftObjectPtr<UNiagaraSystem> TelegraphGlint;
+
+	// Parıltının kılıçtaki yeri (1 = uç) ve ağır saldırıda büyüklük çarpanı
+	UPROPERTY(Config, EditAnywhere, Category = "Telegraph", meta = (ClampMin = "0", ClampMax = "1"))
+	float GlintBladeAlpha = 0.95f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Telegraph", meta = (ClampMin = "0"))
+	float GlintHeavyScale = 1.6f;
 };

@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "Engine/HitResult.h"
+#include "Combat/SLCombatTypes.h"
 #include "SLCombatComponent.generated.h"
 
 class UNiagaraComponent;
@@ -21,6 +22,12 @@ public:
 	void EndWeaponTrace();
 
 	FSLOnWeaponHit OnWeaponHit;
+
+	// Saldırı hazırlığı başladı: düşmansa kılıç ucunda parıltı (ilk adımda) ve efor sesi
+	void PlayTelegraph(bool bHeavy, bool bFirstStep);
+
+	// Efor / acı / ölüm sesi. Yalnızca düşmanlar (oyuncu karakteri sessiz kalır).
+	void PlayVoice(ESLVoice Voice);
 
 	// Kılıç ağzı üzerinde bir nokta (0 = koruma, 1 = uç), dünya koordinatında. Silah yoksa false.
 	bool GetBladePoint(float Alpha, FVector& OutPoint, FVector& OutBladeDirection) const;
@@ -41,6 +48,10 @@ private:
 	UPROPERTY()
 	TObjectPtr<UNiagaraComponent> TrailComponent;
 
+	bool IsEnemy() const;
+
+	float LastVoiceTime = -100.f;
+	int32 LastVoiceIndex = INDEX_NONE;
 	int32 LastLightSwing = INDEX_NONE;
 	int32 LastHeavySwing = INDEX_NONE;
 	void TraceStep();

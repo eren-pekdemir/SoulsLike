@@ -1,0 +1,91 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+
+#include "Combat/SLCombatMomentSubsystem.h"
+
+#include "Camera/PlayerCameraManager.h"
+#include "Combat/SLCombatFeelSettings.h"
+#include "Engine/World.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+#include "TimerManager.h"
+
+namespace
+{
+	bool IsPlayer(const AActor* Actor)
+	{
+		const APawn* Pawn = Cast<APawn>(Actor);
+		return Pawn && Pawn->IsPlayerControlled();
+	}
+}
+
+USLCombatMomentSubsystem* USLCombatMomentSubsystem::Get(const UObject* WorldContext)
+{
+	const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	return World ? World->GetSubsystem<USLCombatMomentSubsystem>() : nullptr;
+}
+
+void USLCombatMomentSubsystem::PlayParryMoment(const AActor* Attacker, const AActor* Defender, float HitStopDuration)
+{
+	if (!IsPlayer(Attacker) && !IsPlayer(Defender)) return;
+
+	const USLCombatFeelSettings* Settings = GetDefault<USLCombatFeelSettings>();
+	PlayMoment(Settings->ParrySlowMoDilation, Settings->ParrySlowMoTime, Settings->ParryFlashAlpha, HitStopDuration);
+}
+
+void USLCombatMomentSubsystem::PlayGuardBreakMoment(const AActor* Attacker, float HitStopDuration)
+{
+	if (!IsPlayer(Attacker)) return;
+
+	const USLCombatFeelSettings* Settings = GetDefault<USLCombatFeelSettings>();
+	PlayMoment(Settings->GuardBreakSlowMoDilation, Settings->GuardBreakSlowMoTime, Settings->GuardBreakFlashAlpha,
+		HitStopDuration);
+}
+
+void USLCombatMomentSubsystem::PlayMoment(float Dilation, float RealTime, float FlashAlpha, float HitStopDuration)
+{
+	// Başka bir yavaşlama (bitirici) sürüyorsa ona dokunma
+	if (!bOwnsDilation && !FMath::IsNearlyEqual(UGameplayStatics::GetGlobalTimeDilation(this), 1.f)) return;
+
+	Flash(FlashAlpha);
+	if (Dilation >= 1.f || RealTime <= 0.f) return;
+
+	PendingDilation = FMath::Clamp(Dilation, 0.05f, 1.f);
+	PendingTime = RealTime;
+	GetWorld()->GetTimerManager().SetTimer(StartTimer,
+		FTimerDelegate::CreateUObject(this, &USLCombatMomentSubsystem::StartSlowMotion),
+		FMath::Max(HitStopDuration, 0.01f), false);
+}
+
+void USLCombatMomentSubsystem::StartSlowMotion()
+{
+	UGameplayStatics::SetGlobalTimeDilation(this, PendingDilation);
+	bOwnsDilation = true;
+
+	// Zamanlayıcı oyun zamanıyla sayar: gerçek süre için yavaşlamayla çarp
+	GetWorld()->GetTimerManager().SetTimer(StopTimer,
+		FTimerDelegate::CreateUObject(this, &USLCombatMomentSubsystem::StopSlowMotion),
+		FMath::Max(PendingTime * PendingDilation, 0.01f), false);
+}
+
+void USLCombatMomentSubsystem::StopSlowMotion()
+{
+	if (!bOwnsDilation) return;
+	bOwnsDilation = false;
+	UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
+}
+
+void USLCombatMomentSubsystem::Flash(float Alpha) const
+{
+	const USLCombatFeelSettings* Settings = GetDefault<USLCombatFeelSettings>();
+	if (Alpha <= 0.f) return;
+
+	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
+	if (PC && PC->PlayerCameraManager)
+	{
+		// Sıcak beyaz, kısa: kıvılcımın göze çarpması gibi
+		PC->PlayerCameraManager->StartCameraFade(Alpha, 0.f, Settings->ParryFlashTime,
+			Settings->ParryFlashColor, /*bShouldFadeAudio*/ false, /*bHoldWhenFinished*/ false);
+	}
+}

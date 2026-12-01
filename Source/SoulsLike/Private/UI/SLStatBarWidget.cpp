@@ -13,9 +13,9 @@
 
 namespace
 {
-	const FLinearColor BackgroundColor(0.02f, 0.02f, 0.02f, 0.75f);
-	const FLinearColor FrameColor(0.f, 0.f, 0.f, 0.9f);
-	constexpr float FramePadding = 1.f;
+	const FLinearColor BarBackgroundColor(0.02f, 0.02f, 0.02f, 0.75f);
+	const FLinearColor BarFrameColor(0.f, 0.f, 0.f, 0.9f);
+	constexpr float BarFramePadding = 1.f;
 }
 
 void USLStatBarWidget::Setup(FVector2D InSize, const FLinearColor& InFillColor, const FLinearColor& InTrailColor)
@@ -51,8 +51,8 @@ void USLStatBarWidget::BuildTree()
 
 	UBorder* Frame = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Frame"));
 	Frame->SetBrush(FSlateColorBrush(FLinearColor::White));
-	Frame->SetBrushColor(FrameColor);
-	Frame->SetPadding(FMargin(FramePadding));
+	Frame->SetBrushColor(BarFrameColor);
+	Frame->SetPadding(FMargin(BarFramePadding));
 	Box->AddChild(Frame);
 
 	UOverlay* Stack = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("Stack"));
@@ -71,7 +71,7 @@ void USLStatBarWidget::BuildTree()
 	StyleBar(TrailBar, TrailColor);
 	StyleBar(FillBar, FillColor);
 	FProgressBarStyle TrailStyle = TrailBar->GetWidgetStyle();
-	TrailStyle.BackgroundImage = FSlateColorBrush(BackgroundColor);
+	TrailStyle.BackgroundImage = FSlateColorBrush(BarBackgroundColor);
 	TrailBar->SetWidgetStyle(TrailStyle);
 
 	TrailBar->SetPercent(Trail);

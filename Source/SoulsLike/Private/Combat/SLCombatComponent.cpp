@@ -12,6 +12,7 @@
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
 #include "Sound/SoundBase.h"
+#include "GameFramework/Pawn.h"
 #include "Components/StaticMeshComponent.h"
 #include "DrawDebugHelpers.h"
 #include "Engine/World.h"
@@ -103,6 +104,74 @@ void USLCombatComponent::StartTrail()
 		Settings->TrailWidth > 0.f ? Settings->TrailWidth : BladeLength);
 	UpdateTrailDirection();
 	TrailComponent->Activate(/*bReset*/ true);
+}
+
+bool USLCombatComponent::IsEnemy() const
+{
+	const APawn* Pawn = Cast<APawn>(GetOwner());
+	return Pawn && !Pawn->IsPlayerControlled();
+}
+
+void USLCombatComponent::PlayTelegraph(bool bHeavy, bool bFirstStep)
+{
+	if (!IsEnemy()) return;
+
+	const USLCombatFeelSettings* Settings = GetDefault<USLCombatFeelSettings>();
+
+	// Görsel ipucu: yalnızca saldırının başında (kombonun devamı zaten görülüyor)
+	if (bFirstStep && !Settings->TelegraphGlint.IsNull())
+	{
+		const ASLCharacterBase* Character = Cast<ASLCharacterBase>(GetOwner());
+		UStaticMeshComponent* WeaponMesh = Character ? Character->GetWeaponMesh() : nullptr;
+		UNiagaraSystem* Glint = Settings->TelegraphGlint.LoadSynchronous();
+		if (WeaponMesh && Glint)
+		{
+			const FVector TipLocal = FMath::Lerp(BladeStart, BladeEnd, Settings->GlintBladeAlpha);
+			const float Scale = bHeavy ? Settings->GlintHeavyScale : 1.f;
+			UNiagaraFunctionLibrary::SpawnSystemAttached(Glint, WeaponMesh, NAME_None, TipLocal, FRotator::ZeroRotator,
+				FVector(Scale), EAttachLocation::KeepRelativeOffset, /*bAutoDestroy*/ true,
+				ENCPoolMethod::None, /*bAutoActivate*/ true);
+		}
+	}
+
+	// Ses ipucu: ağır saldırı hep, hafif saldırı olasılıkla
+	if (bHeavy || FMath::FRand() < Settings->AttackVoiceChance)
+	{
+		PlayVoice(ESLVoice::Attack);
+	}
+}
+
+void USLCombatComponent::PlayVoice(ESLVoice Voice)
+{
+	if (!IsEnemy()) return;
+
+	const USLCombatFeelSettings* Settings = GetDefault<USLCombatFeelSettings>();
+	const float Now = GetWorld()->GetTimeSeconds();
+	if (Voice != ESLVoice::Death && Now - LastVoiceTime < Settings->VoiceCooldown) return;
+	if (Voice == ESLVoice::Pain && FMath::FRand() >= Settings->PainVoiceChance) return;
+
+	const TArray<TSoftObjectPtr<USoundBase>>* Sounds = nullptr;
+	switch (Voice)
+	{
+	case ESLVoice::Attack: Sounds = &Settings->AttackVoiceSounds; break;
+	case ESLVoice::Pain:   Sounds = &Settings->PainVoiceSounds;   break;
+	case ESLVoice::Death:  Sounds = &Settings->DeathVoiceSounds;  break;
+	}
+	if (!Sounds || Sounds->IsEmpty()) return;
+
+	int32 Index = FMath::RandRange(0, Sounds->Num() - 1);
+	if (Sounds->Num() > 1 && Index == LastVoiceIndex) Index = (Index + 1) % Sounds->Num();
+	LastVoiceIndex = Index;
+
+	USoundBase* Sound = (*Sounds)[Index].LoadSynchronous();
+	if (!Sound) return;
+
+	LastVoiceTime = Now;
+	const FVector2D Pitch = Settings->VoicePitchRange;
+	// Ağızdan: kafaya yakın, karakterle birlikte hareket eder
+	UGameplayStatics::SpawnSoundAttached(Sound, GetOwner()->GetRootComponent(), NAME_None,
+		FVector(0.f, 0.f, 70.f), EAttachLocation::KeepRelativeOffset, /*bStopWhenAttachedToDestroyed*/ false,
+		1.f, FMath::FRandRange(FMath::Min(Pitch.X, Pitch.Y), FMath::Max(Pitch.X, Pitch.Y)));
 }
 
 void USLCombatComponent::UpdateTrailDirection()

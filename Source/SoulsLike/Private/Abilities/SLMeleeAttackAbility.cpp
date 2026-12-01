@@ -12,6 +12,7 @@
 #include "Abilities/SLFinisherAbility.h"
 #include "Characters/SLCharacterBase.h"
 #include "Combat/SLCombatComponent.h"
+#include "Combat/SLCombatMomentSubsystem.h"
 #include "Animation/AnimMontage.h"
 #include "Animation/SLAnimNotifyState_WeaponTrace.h"
 #include "TimerManager.h"
@@ -118,6 +119,10 @@ void USLMeleeAttackAbility::PlayStep(int32 Index)
 	UpdateWarpTarget(Step);
 
 	BeginWindup(Step.Montage);
+	if (USLCombatComponent* CombatComp = GetAvatarActorFromActorInfo()->FindComponentByClass<USLCombatComponent>())
+	{
+		CombatComp->PlayTelegraph(AttackType == ESLAttackType::Heavy, Index == 0);
+	}
 
 	MontageTask = UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(this, NAME_None, Step.Montage);
 	MontageTask->OnCompleted.AddDynamic(this, &USLMeleeAttackAbility::OnMontageFinished);
@@ -196,6 +201,10 @@ void USLMeleeAttackAbility::OnWeaponHit(AActor* Target, const FHitResult& Hit)
 		if (TargetChar) TargetChar->ApplyHitStop(ParryStop);
 		ShakePlayerCameras(BlockCameraShake, Step.ShakeScale * 2.5f, { Avatar, TargetChar });
 		TargetASC->ExecuteGameplayCue(SLGameplayTags::GameplayCue_Parry, CueParams);
+		if (USLCombatMomentSubsystem* Moments = USLCombatMomentSubsystem::Get(Avatar))
+		{
+			Moments->PlayParryMoment(Avatar, TargetChar, ParryStop);
+		}
 		return;
 	}
 	if (Result == ESLHitResult::GuardBroken)
@@ -207,6 +216,10 @@ void USLMeleeAttackAbility::OnWeaponHit(AActor* Target, const FHitResult& Hit)
 		// Metal çarpışması (kıvılcım) + gardın kırıldığını anlatan ağır darbe sesi üst üste
 		TargetASC->ExecuteGameplayCue(SLGameplayTags::GameplayCue_Block, CueParams);
 		TargetASC->ExecuteGameplayCue(SLGameplayTags::GameplayCue_GuardBreak, CueParams);
+		if (USLCombatMomentSubsystem* Moments = USLCombatMomentSubsystem::Get(Avatar))
+		{
+			Moments->PlayGuardBreakMoment(Avatar, Step.HitStop);
+		}
 		return;
 	}
 

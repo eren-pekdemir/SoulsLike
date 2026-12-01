@@ -52,6 +52,8 @@ void ASLCharacterBase::HandleDamage(float Damage, AActor* DamageInstigator)
 		return;   // ölen karaktere sarsılma event'i gitmesin
 	}
 
+	Combat->PlayVoice(ESLVoice::Pain);
+
 	// Sendeleyen ya da yerde yatan karakter zaten savunmasız: küçük sarsılma onu kesmesin
 	FGameplayTagContainer NoReactTags;
 	NoReactTags.AddTag(SLGameplayTags::State_Staggered);
@@ -272,6 +274,7 @@ void ASLCharacterBase::Die(AActor* Killer, UAnimMontage* OverrideMontage)
 	AbilitySystem->CancelAllAbilities();
 
 	AbilitySystem->AddLooseGameplayTag(SLGameplayTags::State_Dead);
+	Combat->PlayVoice(ESLVoice::Death);
 	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	GetCharacterMovement()->DisableMovement();
 

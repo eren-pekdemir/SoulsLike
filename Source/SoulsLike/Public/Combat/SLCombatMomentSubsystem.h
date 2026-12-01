@@ -1,0 +1,41 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "SLCombatMomentSubsystem.generated.h"
+
+/**
+ * Dövüşün önemli anlarına ağırlık: kısa slow-mo ve ekran parlaması.
+ * Parry (oyuncu savuşturduğunda da, savuşturulduğunda da) ve oyuncunun gard kırması. Ayarlar SoulsLike Combat Feel'de.
+ * Oyuncunun dahil olmadığı anlar (iki düşman) sahnelenmez; bitiricinin slow-mo'su sürerken de karışmaz.
+ */
+UCLASS()
+class SOULSLIKE_API USLCombatMomentSubsystem : public UWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	static USLCombatMomentSubsystem* Get(const UObject* WorldContext);
+
+	// HitStopDuration: parry'nin kendi donması; slow-mo bu bittikten sonra başlar (aynı anda olursa donma uzar)
+	void PlayParryMoment(const AActor* Attacker, const AActor* Defender, float HitStopDuration);
+
+	// Yalnızca oyuncu saldırırken (düşmanın gardını kırdı)
+	void PlayGuardBreakMoment(const AActor* Attacker, float HitStopDuration);
+
+private:
+	// Ortak akış: parlama hemen, yavaşlama donma bittikten sonra
+	void PlayMoment(float Dilation, float RealTime, float FlashAlpha, float HitStopDuration);
+	void StartSlowMotion();
+	void StopSlowMotion();
+	void Flash(float Alpha) const;
+
+	float PendingDilation = 1.f;
+	float PendingTime = 0.f;
+
+	FTimerHandle StartTimer;
+	FTimerHandle StopTimer;
+	bool bOwnsDilation = false;
+};

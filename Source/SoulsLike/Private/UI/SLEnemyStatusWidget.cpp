@@ -17,20 +17,20 @@
 
 namespace
 {
-	const FVector2D HealthSize(140.f, 6.f);
-	const FVector2D GuardSize(140.f, 4.f);
-	constexpr float BarGap = 3.f;
+	const FVector2D StatusHealthSize(140.f, 6.f);
+	const FVector2D StatusGuardSize(140.f, 4.f);
+	constexpr float StatusBarGap = 3.f;
 
-	const FLinearColor HealthColor(0.55f, 0.05f, 0.04f);
-	const FLinearColor GuardColor(0.85f, 0.62f, 0.18f);
-	const FLinearColor GuardCriticalColor(0.95f, 0.22f, 0.08f);
-	const FLinearColor TrailColor(0.9f, 0.8f, 0.65f, 0.9f);
+	const FLinearColor StatusHealthColor(0.55f, 0.05f, 0.04f);
+	const FLinearColor StatusGuardColor(0.85f, 0.62f, 0.18f);
+	const FLinearColor StatusGuardCriticalColor(0.95f, 0.22f, 0.08f);
+	const FLinearColor StatusTrailColor(0.9f, 0.8f, 0.65f, 0.9f);
 
 	// Denge bu oranın altına inince kritik (ağır vuruşla kırılabilir)
-	constexpr float GuardCritical = 0.3f;
+	constexpr float StatusGuardCritical = 0.3f;
 	// Son değişiklikten bu kadar sonra kaybolur (sn), görünme/kaybolma hızı (saniyede opaklık)
-	constexpr float ShowAfterChange = 4.f;
-	constexpr float FadeSpeed = 4.f;
+	constexpr float StatusShowAfterChange = 4.f;
+	constexpr float StatusFadeSpeed = 4.f;
 }
 
 void USLEnemyStatusWidget::SetEnemy(ASLCharacterBase* InEnemy)
@@ -54,13 +54,13 @@ void USLEnemyStatusWidget::BuildTree()
 	WidgetTree->RootWidget = Column;
 
 	HealthBar = WidgetTree->ConstructWidget<USLStatBarWidget>(USLStatBarWidget::StaticClass(), TEXT("Health"));
-	HealthBar->Setup(HealthSize, HealthColor, TrailColor);
+	HealthBar->Setup(StatusHealthSize, StatusHealthColor, StatusTrailColor);
 	Column->AddChildToVerticalBox(HealthBar);
 
 	GuardBar = WidgetTree->ConstructWidget<USLStatBarWidget>(USLStatBarWidget::StaticClass(), TEXT("Guard"));
-	GuardBar->Setup(GuardSize, GuardColor, TrailColor);
+	GuardBar->Setup(StatusGuardSize, StatusGuardColor, StatusTrailColor);
 	UVerticalBoxSlot* GuardSlot = Column->AddChildToVerticalBox(GuardBar);
-	GuardSlot->SetPadding(FMargin(0.f, BarGap, 0.f, 0.f));
+	GuardSlot->SetPadding(FMargin(0.f, StatusBarGap, 0.f, 0.f));
 }
 
 bool USLEnemyStatusWidget::IsLockedByPlayer() const
@@ -98,10 +98,10 @@ void USLEnemyStatusWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 	if (GuardBar)
 	{
 		GuardBar->SetPercent(GuardRatio);
-		GuardBar->SetFillColor(GuardRatio <= GuardCritical ? GuardCriticalColor : GuardColor);
+		GuardBar->SetFillColor(GuardRatio <= StatusGuardCritical ? StatusGuardCriticalColor : StatusGuardColor);
 	}
 
-	const bool bShow = !Character->IsDead() && (IsLockedByPlayer() || Now - LastChangeTime < ShowAfterChange);
+	const bool bShow = !Character->IsDead() && (IsLockedByPlayer() || Now - LastChangeTime < StatusShowAfterChange);
 	const float TargetOpacity = bShow ? 1.f : 0.f;
-	SetRenderOpacity(FMath::FInterpConstantTo(GetRenderOpacity(), TargetOpacity, InDeltaTime, FadeSpeed));
+	SetRenderOpacity(FMath::FInterpConstantTo(GetRenderOpacity(), TargetOpacity, InDeltaTime, StatusFadeSpeed));
 }
