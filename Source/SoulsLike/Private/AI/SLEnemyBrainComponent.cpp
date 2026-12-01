@@ -34,6 +34,12 @@ USLEnemyBrainComponent::USLEnemyBrainComponent()
 	PrimaryComponentTick.bCanEverTick = true;
 }
 
+USLEnemyBrainComponent* USLEnemyBrainComponent::FindFor(const AController* Controller)
+{
+	const APawn* Pawn = Controller ? Controller->GetPawn() : nullptr;
+	return Pawn ? Pawn->FindComponentByClass<USLEnemyBrainComponent>() : nullptr;
+}
+
 void USLEnemyBrainComponent::BeginPlay()
 {
 	Super::BeginPlay();

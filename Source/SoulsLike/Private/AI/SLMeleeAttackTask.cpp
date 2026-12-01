@@ -21,11 +21,6 @@ namespace
 	// Saldırı noktasına MaxRange'in bu oranına kadar yaklaş: tam sınırda durup ıskalamasın
 	constexpr float ApproachRangeRatio = 0.8f;
 
-	USLEnemyBrainComponent* GetBrain(const AAIController* Controller)
-	{
-		const APawn* Pawn = Controller ? Controller->GetPawn() : nullptr;
-		return Pawn ? Pawn->FindComponentByClass<USLEnemyBrainComponent>() : nullptr;
-	}
 
 	bool IsTargetAlive(const AActor* Target)
 	{
@@ -44,7 +39,7 @@ EStateTreeRunStatus FSLMeleeAttackTask::EnterState(FStateTreeExecutionContext& C
 	Data.SavedWalkSpeed = 0.f;
 
 	ACharacter* Character = Data.AIController ? Cast<ACharacter>(Data.AIController->GetPawn()) : nullptr;
-	USLEnemyBrainComponent* Brain = GetBrain(Data.AIController);
+	USLEnemyBrainComponent* Brain = USLEnemyBrainComponent::FindFor(Data.AIController);
 	if (!Character || !Brain || !IsTargetAlive(Data.Target) || Brain->IsBusy())
 	{
 		return EStateTreeRunStatus::Failed;
@@ -71,7 +66,7 @@ EStateTreeRunStatus FSLMeleeAttackTask::Tick(FStateTreeExecutionContext& Context
 {
 	FInstanceDataType& Data = Context.GetInstanceData(*this);
 	const APawn* Pawn = Data.AIController ? Data.AIController->GetPawn() : nullptr;
-	const USLEnemyBrainComponent* Brain = GetBrain(Data.AIController);
+	const USLEnemyBrainComponent* Brain = USLEnemyBrainComponent::FindFor(Data.AIController);
 	if (!Pawn || !Brain || !IsTargetAlive(Data.Target)) return EStateTreeRunStatus::Failed;
 
 	// Sendeledi, yere düştü ya da vuruldu: saldırı bitti
@@ -110,7 +105,7 @@ void FSLMeleeAttackTask::ExitState(FStateTreeExecutionContext& Context,
 	// Iskalasa ya da kesilse de bekleme başlar: aynı saldırıyı hemen tekrar denemesin
 	if (Data.AttackIndex != INDEX_NONE)
 	{
-		if (USLEnemyBrainComponent* Brain = GetBrain(Data.AIController))
+		if (USLEnemyBrainComponent* Brain = USLEnemyBrainComponent::FindFor(Data.AIController))
 		{
 			Brain->NotifyAttackFinished(Data.AttackIndex);
 		}
@@ -120,7 +115,7 @@ void FSLMeleeAttackTask::ExitState(FStateTreeExecutionContext& Context,
 EStateTreeRunStatus FSLMeleeAttackTask::TickApproach(FInstanceDataType& Data, float Distance)
 {
 	ACharacter* Character = Cast<ACharacter>(Data.AIController->GetPawn());
-	const USLEnemyBrainComponent* Brain = GetBrain(Data.AIController);
+	const USLEnemyBrainComponent* Brain = USLEnemyBrainComponent::FindFor(Data.AIController);
 	const FSLEnemyAttack* Attack = Brain ? Brain->GetAttack(Data.AttackIndex) : nullptr;
 	if (!Character || !Attack) return EStateTreeRunStatus::Failed;
 
@@ -154,7 +149,7 @@ EStateTreeRunStatus FSLMeleeAttackTask::TickApproach(FInstanceDataType& Data, fl
 EStateTreeRunStatus FSLMeleeAttackTask::TickAttacking(FInstanceDataType& Data)
 {
 	APawn* Pawn = Data.AIController->GetPawn();
-	const USLEnemyBrainComponent* Brain = GetBrain(Data.AIController);
+	const USLEnemyBrainComponent* Brain = USLEnemyBrainComponent::FindFor(Data.AIController);
 	const FSLEnemyAttack* Attack = Brain ? Brain->GetAttack(Data.AttackIndex) : nullptr;
 	UAbilitySystemComponent* ASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Pawn);
 	if (!Attack || !ASC) return EStateTreeRunStatus::Failed;

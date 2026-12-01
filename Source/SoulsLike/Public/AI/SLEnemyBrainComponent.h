@@ -6,6 +6,7 @@
 #include "Components/ActorComponent.h"
 #include "SLEnemyBrainComponent.generated.h"
 
+class AController;
 class UAbilitySystemComponent;
 class UGameplayAbility;
 class USLEnemyPersonality;
@@ -67,6 +68,9 @@ class SOULSLIKE_API USLEnemyBrainComponent : public UActorComponent
 
 public:
 	USLEnemyBrainComponent();
+
+	// Controller'ın yönettiği düşmanın beyni (yoksa nullptr). StateTree görevleri bunu kullanır.
+	static USLEnemyBrainComponent* FindFor(const AController* Controller);
 
 	// Saldırı zamanı geldi mi: bekleme bitti, jeton alınabilir, uygun saldırı var
 	bool WantsToAttack(const AActor* Target) const;

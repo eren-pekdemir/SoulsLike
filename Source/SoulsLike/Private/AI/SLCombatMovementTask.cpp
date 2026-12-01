@@ -49,11 +49,6 @@ namespace
 			Start + Dir * BlockCheckDistance, Hit, nullptr, Character->GetController());
 	}
 
-	USLEnemyBrainComponent* GetBrain(const AAIController* Controller)
-	{
-		const APawn* Pawn = Controller ? Controller->GetPawn() : nullptr;
-		return Pawn ? Pawn->FindComponentByClass<USLEnemyBrainComponent>() : nullptr;
-	}
 
 	const TCHAR* ModeName(ESLCombatMoveMode Mode)
 	{
@@ -80,7 +75,7 @@ EStateTreeRunStatus FSLCombatMovementTask::EnterState(FStateTreeExecutionContext
 	Data.ActiveDistance = Data.DesiredDistance;
 
 	// İlk karşılaşmada hemen saldırmasın, kısa bir süre kollasın
-	if (USLEnemyBrainComponent* Brain = GetBrain(Data.AIController))
+	if (USLEnemyBrainComponent* Brain = USLEnemyBrainComponent::FindFor(Data.AIController))
 	{
 		Brain->NotifyEngaged();
 	}
@@ -119,7 +114,7 @@ bool FSLCombatMovementTask::Update(FInstanceDataType& Data, float DeltaTime)
 	}
 
 	// Sendeleme, yere düşme, vurulma, blok, kaçış: animasyon oynarken yürümesin (kayar)
-	const USLEnemyBrainComponent* Brain = GetBrain(Controller);
+	const USLEnemyBrainComponent* Brain = USLEnemyBrainComponent::FindFor(Controller);
 	if (Brain && (Brain->IsBusy() || Brain->IsReacting()))
 	{
 		Controller->StopMovement();
@@ -287,7 +282,7 @@ void FSLCombatMovementTask::DrawDebug(const FInstanceDataType& Data, float Dist)
 
 	// Beyin: bir sonraki saldırıya kalan süre ve jeton durumu
 	FString BrainText = TEXT("beyin yok");
-	if (const USLEnemyBrainComponent* Brain = GetBrain(Data.AIController))
+	if (const USLEnemyBrainComponent* Brain = USLEnemyBrainComponent::FindFor(Data.AIController))
 	{
 		const USLAttackTokenSubsystem* Tokens = USLAttackTokenSubsystem::Get(Pawn);
 		const bool bTokenFree = Tokens && Tokens->CanAcquire(Pawn);

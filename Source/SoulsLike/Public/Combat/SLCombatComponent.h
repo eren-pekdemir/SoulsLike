@@ -5,6 +5,8 @@
 #include "Engine/HitResult.h"
 #include "SLCombatComponent.generated.h"
 
+class UNiagaraComponent;
+
 DECLARE_MULTICAST_DELEGATE_TwoParams(FSLOnWeaponHit, AActor* /*Target*/, const FHitResult& /*Hit*/);
 
 UCLASS()
@@ -28,6 +30,19 @@ public:
 
 private:
 	void CaptureBladePoints(TArray<FVector>& OutPoints) const;
+
+	// Savurma hissi: ses + kılıç izi (ayarlar: Project Settings -> SoulsLike Combat Feel)
+	void PlaySwingSound();
+	void StartTrail();
+	void StopTrail();
+	void UpdateTrailDirection();
+	bool IsHeavySwing() const;
+
+	UPROPERTY()
+	TObjectPtr<UNiagaraComponent> TrailComponent;
+
+	int32 LastLightSwing = INDEX_NONE;
+	int32 LastHeavySwing = INDEX_NONE;
 	void TraceStep();
 
 	// Kılıç mesh'inin kendi koordinatlarında: korumadan uca (namlu +Y yönünde)
