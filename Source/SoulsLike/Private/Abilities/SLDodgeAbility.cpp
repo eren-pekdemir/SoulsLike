@@ -5,6 +5,8 @@
 
 #include "Abilities/Tasks/AbilityTask_PlayMontageAndWait.h"
 #include "Characters/SLCharacterBase.h"
+#include "AbilitySystemComponent.h"
+#include "SLGameplayTags.h"
 
 USLDodgeAbility::USLDodgeAbility()
 {
@@ -20,6 +22,13 @@ void USLDodgeAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
 	
 	ASLCharacterBase* Character = Cast<ASLCharacterBase>(ActorInfo->AvatarActor.Get());
 	if (!Character) { EndAbility(Handle, ActorInfo, ActivationInfo, true, true); return; }
+
+	// Saldırının ortasından kaçılıyorsa saldırıyı temizce bitir (hazırlık tag'i, iz, warp kalmasın)
+	if (UAbilitySystemComponent* ASC = ActorInfo->AbilitySystemComponent.Get())
+	{
+		const FGameplayTagContainer AttackTags(SLGameplayTags::Ability_Attack);
+		ASC->CancelAbilities(&AttackTags, nullptr, this);
+	}
 
 	const FVector Input = Character->GetDodgeInput();
 	

@@ -58,6 +58,39 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Trail")
 	FName TrailDirectionParameter = TEXT("BladeDirection");
 
+	// İki noktalı iz paketleri (TrailPack): kılıç ağzının başı ve ucu her karede dünya konumu olarak verilir
+	UPROPERTY(Config, EditAnywhere, Category = "Trail")
+	FName TrailStartParameter = TEXT("StartTrail");
+
+	UPROPERTY(Config, EditAnywhere, Category = "Trail")
+	FName TrailEndParameter = TEXT("EndTrail");
+
+	// --- Kesik yayı: kılıç vurmaya başladığında kılıcın açısıyla (yalnızca oyuncu) ---
+	UPROPERTY(Config, EditAnywhere, Category = "Slash")
+	TSoftObjectPtr<UNiagaraSystem> SlashEffect;
+
+	// Efektin kılıca göre dönüş düzeltmesi (paketin kendi ekseni farklıysa)
+	UPROPERTY(Config, EditAnywhere, Category = "Slash")
+	FRotator SlashRotationOffset = FRotator::ZeroRotator;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Slash", meta = (ClampMin = "0"))
+	float SlashScale = 1.f;
+
+	// Ağır saldırıda büyüklük çarpanı
+	UPROPERTY(Config, EditAnywhere, Category = "Slash", meta = (ClampMin = "0"))
+	float HeavySlashScale = 1.4f;
+
+	// --- Vuruş efekti: hasar veren isabette çarpma noktasında ---
+	UPROPERTY(Config, EditAnywhere, Category = "Impact")
+	TSoftObjectPtr<UNiagaraSystem> HitImpactEffect;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Impact", meta = (ClampMin = "0"))
+	float HitImpactScale = 1.f;
+
+	// Ağır vuruşta büyüklük çarpanı
+	UPROPERTY(Config, EditAnywhere, Category = "Impact", meta = (ClampMin = "0"))
+	float HeavyImpactScale = 1.5f;
+
 	// --- Parry anı (oyuncu dahilse) ---
 	// Parry donması bitince bu hızda kısa bir yavaşlama (1 = kapalı)
 	UPROPERTY(Config, EditAnywhere, Category = "Parry", meta = (ClampMin = "0.05", ClampMax = "1"))
@@ -87,6 +120,17 @@ public:
 
 	UPROPERTY(Config, EditAnywhere, Category = "Guard Break", meta = (ClampMin = "0", ClampMax = "1"))
 	float GuardBreakFlashAlpha = 0.06f;
+
+	// --- Kamera görüş alanı itmesi (derece, oyuncunun kamerası) ---
+	UPROPERTY(Config, EditAnywhere, Category = "Camera Kick", meta = (ClampMin = "0"))
+	float ParryFovKick = 5.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Camera Kick", meta = (ClampMin = "0"))
+	float GuardBreakFovKick = 6.f;
+
+	// Oyuncunun isabet eden ağır vuruşu
+	UPROPERTY(Config, EditAnywhere, Category = "Camera Kick", meta = (ClampMin = "0"))
+	float HeavyHitFovKick = 3.f;
 
 	// --- Düşman sesi ve saldırı ipucu (oyuncuda çalmaz) ---
 	// Saldırı hazırlığında efor sesi ("hah!"): oyuncuya duyulan ipucu

@@ -3,6 +3,7 @@
 
 #include "Public/Characters/SLPlayerCharacter.h"
 #include "SLGameplayTags.h"
+#include "Abilities/SLMeleeAttackAbility.h"
 
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
@@ -15,6 +16,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "Camera/SLCameraRigComponent.h"
 
 
 // Sets default values
@@ -41,6 +43,7 @@ ASLPlayerCharacter::ASLPlayerCharacter()
 	GetCharacterMovement()->MaxWalkSpeed = 490.f;
 	
 	LockComponent = CreateDefaultSubobject<USLLockOnComponent>(TEXT("LockOnComponent"));
+	CameraRig = CreateDefaultSubobject<USLCameraRigComponent>(TEXT("CameraRig"));
 	
 	
 }
@@ -56,6 +59,34 @@ void ASLPlayerCharacter::BeginPlay()
 	Super::BeginPlay();
 
 	LockComponent->OnLockOnChanged.AddUObject(this, &ASLPlayerCharacter::HandleLockOnChanged);
+
+	// Kaçışın bittiği anı tut: hemen ardından gelen saldırı atılma saldırısı olur
+	GetAbilitySystemComponent()->RegisterGameplayTagEvent(SLGameplayTags::State_Dodging, EGameplayTagEventType::NewOrRemoved)
+		.AddWeakLambda(this, [this](const FGameplayTag, int32 Count)
+		{
+			if (Count == 0) LastDodgeEndTime = GetWorld()->GetTimeSeconds();
+		});
+}
+
+void ASLPlayerCharacter::CancelActiveAttack()
+{
+	UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
+	for (const FGameplayAbilitySpec& Spec : ASC->GetActivatableAbilities())
+	{
+		if (!Spec.IsActive() || !Spec.Ability || !Spec.Ability->IsA<USLMeleeAttackAbility>()) continue;
+		const USLMeleeAttackAbility* Attack = Cast<USLMeleeAttackAbility>(Spec.GetPrimaryInstance());
+		if (Attack && Attack->CanMoveCancel())
+		{
+			ASC->CancelAbilityHandle(Spec.Handle);
+		}
+	}
+}
+
+bool ASLPlayerCharacter::IsInDashAttackWindow() const
+{
+	if (!DashAttackAbility) return false;
+	const bool bDodging = GetAbilitySystemComponent()->HasMatchingGameplayTag(SLGameplayTags::State_Dodging);
+	return bDodging || GetWorld()->GetTimeSeconds() - LastDodgeEndTime <= DashAttackWindow;
 }
 
 // Called every frame
@@ -121,6 +152,13 @@ void ASLPlayerCharacter::Move(const FInputActionValue& Value)
 	NoMoveTags.AddTag(SLGameplayTags::State_Down);
 	if (GetAbilitySystemComponent()->HasAnyMatchingGameplayTags(NoMoveTags)) return;
 
+	// Kılıç vurduktan sonra yön tuşu saldırıyı bırakır (toparlanmayı beklemeden koş).
+	// Kombo sürüyorsa (tık beklenmiş) ya da tıklamaya süre tanınmadıysa saldırı kendisi izin vermez.
+	if (Value.Get<FVector2D>().SizeSquared() > MoveCancelThreshold * MoveCancelThreshold)
+	{
+		CancelActiveAttack();
+	}
+
 	FVector2D AxisValue = Value.Get<FVector2D>();
 	FRotator YawRotation(0.f, GetControlRotation().Yaw,0.f);
 	const FVector Forward = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::X);
@@ -150,7 +188,7 @@ void ASLPlayerCharacter::LightAttack(const FInputActionValue& Value)
 	UAbilitySystemBlueprintLibrary::SendGameplayEventToActor(
 		this, SLGameplayTags::Event_Input_LightAttack, FGameplayEventData());
 
-	TryActivateOrBuffer(LightAttackAbility);
+	TryActivateOrBuffer(IsInDashAttackWindow() ? DashAttackAbility : LightAttackAbility);
 }
 
 void ASLPlayerCharacter::HeavyAttack(const FInputActionValue& Value)

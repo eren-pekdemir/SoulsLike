@@ -25,12 +25,16 @@ public:
 	// Yalnızca oyuncu saldırırken (düşmanın gardını kırdı)
 	void PlayGuardBreakMoment(const AActor* Attacker, float HitStopDuration);
 
+	// Oyuncunun isabet eden ağır vuruşu: yalnızca kamera itmesi
+	void PlayHeavyHitMoment(const AActor* Attacker);
+
 private:
 	// Ortak akış: parlama hemen, yavaşlama donma bittikten sonra
 	void PlayMoment(float Dilation, float RealTime, float FlashAlpha, float HitStopDuration);
 	void StartSlowMotion();
 	void StopSlowMotion();
 	void Flash(float Alpha) const;
+	void KickPlayerCamera(float ExtraFieldOfView) const;
 
 	float PendingDilation = 1.f;
 	float PendingTime = 0.f;

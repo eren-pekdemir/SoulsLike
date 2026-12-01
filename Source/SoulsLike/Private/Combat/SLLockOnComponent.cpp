@@ -133,18 +133,21 @@ void USLLockOnComponent::UpdateCamera(float DeltaTime) const
 	const ISLLockOnTargetInterface* LockTarget = Cast<ISLLockOnTargetInterface>(Target.Get());
 	if (!LockTarget) return;
 
-	FVector From = Pawn->GetActorLocation();
-	FVector To = LockTarget->GetLockOnLocation();
-	
-	float Dist = FVector::Dist(From, To);
-	if (Dist < 1.f)
+	// Yön karakterden (hedef hep önde), eğim kameradan (yakın dövüşte kamera tepeden bakmasın)
+	const FVector To = LockTarget->GetLockOnLocation();
+	const FVector From = Pawn->GetActorLocation();
+	if (FVector::Dist2D(From, To) < 1.f)
 	{
 		return;
 	}
-	
-	FRotator Desired = UKismetMathLibrary::FindLookAtRotation(From,To);
-	
-	const FRotator ClampedDesired(FMath::Clamp(Desired.Pitch + PitchOffset, -35.f, 10.f), Desired.Yaw, 0.f);
+
+	FVector ViewLocation;
+	FRotator ViewRotation;
+	Controller->GetPlayerViewPoint(ViewLocation, ViewRotation);
+
+	const float Yaw = UKismetMathLibrary::FindLookAtRotation(From, To).Yaw;
+	const float Pitch = UKismetMathLibrary::FindLookAtRotation(ViewLocation, To).Pitch;
+	const FRotator ClampedDesired(FMath::Clamp(Pitch + PitchOffset, MinPitch, MaxPitch), Yaw, 0.f);
 	
 	FRotator Interp = UKismetMathLibrary::RInterpTo(Controller->GetControlRotation(),ClampedDesired,DeltaTime, CameraInterpSpeed);
 	Controller->SetControlRotation(Interp);
@@ -175,10 +178,5 @@ void USLLockOnComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	}
 
 	UpdateCamera(DeltaTime);
-
-	if (const ISLLockOnTargetInterface* LockTarget = Cast<ISLLockOnTargetInterface>(Target.Get()))
-	{
-		DrawDebugSphere(GetWorld(), LockTarget->GetLockOnLocation(), 25.f, 8, FColor::Red);
-	}
 }
 

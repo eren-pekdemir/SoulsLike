@@ -10,6 +10,7 @@
 #include "Abilities/Tasks/AbilityTask_PlayMontageAndWait.h"
 #include "Abilities/Tasks/AbilityTask_WaitGameplayEvent.h"
 #include "Abilities/SLFinisherAbility.h"
+#include "Abilities/SLDodgeAbility.h"
 #include "Characters/SLCharacterBase.h"
 #include "Combat/SLCombatComponent.h"
 #include "Combat/SLCombatMomentSubsystem.h"
@@ -60,6 +61,22 @@ void USLMeleeAttackAbility::ActivateAbility(const FGameplayAbilitySpecHandle Han
 	if (CombatComp)
 	{
 		WeaponHitHandle = CombatComp->OnWeaponHit.AddUObject(this, &USLMeleeAttackAbility::OnWeaponHit);
+		TraceEndedHandle = CombatComp->OnWeaponTraceEnded.AddUObject(this, &USLMeleeAttackAbility::OpenCancelWindow);
+	}
+
+	// Atılma saldırısı kaçışın içinden başladıysa kaçışı bitir
+	if (bCanInterruptDodge)
+	{
+		if (UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo())
+		{
+			for (const FGameplayAbilitySpec& Spec : ASC->GetActivatableAbilities())
+			{
+				if (Spec.IsActive() && Spec.Ability && Spec.Ability->IsA<USLDodgeAbility>())
+				{
+					ASC->CancelAbilityHandle(Spec.Handle);
+				}
+			}
+		}
 	}
 
 	ComboIndex = 0;
@@ -81,12 +98,14 @@ void USLMeleeAttackAbility::EndAbility(const FGameplayAbilitySpecHandle Handle,
 	bool bReplicateEndAbility, bool bWasCancelled)
 {
 	EndWindup();
+	CloseCancelWindow();
 
 	if (AActor* Avatar = GetAvatarActorFromActorInfo())
 	{
 		if (USLCombatComponent* CombatComp = Avatar->FindComponentByClass<USLCombatComponent>())
 		{
 			CombatComp->OnWeaponHit.Remove(WeaponHitHandle);
+			CombatComp->OnWeaponTraceEnded.Remove(TraceEndedHandle);
 		}
 	}
 	
@@ -116,6 +135,7 @@ void USLMeleeAttackAbility::PlayStep(int32 Index)
 	}
 
 	const FSLAttackStep& Step = GetActiveSteps()[Index];
+	CloseCancelWindow();
 	UpdateWarpTarget(Step);
 
 	BeginWindup(Step.Montage);
@@ -124,7 +144,7 @@ void USLMeleeAttackAbility::PlayStep(int32 Index)
 		CombatComp->PlayTelegraph(AttackType == ESLAttackType::Heavy, Index == 0);
 	}
 
-	MontageTask = UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(this, NAME_None, Step.Montage);
+	MontageTask = UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(this, NAME_None, Step.Montage, PlayRate);
 	MontageTask->OnCompleted.AddDynamic(this, &USLMeleeAttackAbility::OnMontageFinished);
 	MontageTask->OnBlendOut.AddDynamic(this, &USLMeleeAttackAbility::OnMontageFinished);
 	MontageTask->OnInterrupted.AddDynamic(this, &USLMeleeAttackAbility::OnMontageFinished);
@@ -135,16 +155,40 @@ void USLMeleeAttackAbility::PlayStep(int32 Index)
 void USLMeleeAttackAbility::OnComboInput(FGameplayEventData Payload)
 {
 	bNextQueued = true;
+
+	// Kılıç zaten vurduysa beklemeden devam (tempo)
+	if (bCancelWindowOpen && IsPlayerOwned())
+	{
+		TryAdvanceCombo();
+	}
 }
 
 void USLMeleeAttackAbility::OnHandoff(FGameplayEventData Payload)
 {
-	if (!bNextQueued) return;                                  // tıklama yoksa devam etme
-	if (ComboIndex + 1 >= GetActiveSteps().Num()) return;         // zincirin sonu
-	if (!CommitAbilityCost(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo)) return;
+	TryAdvanceCombo();
+}
+
+bool USLMeleeAttackAbility::TryAdvanceCombo()
+{
+	if (!bNextQueued) return false;                               // tıklama yoksa devam etme
+	if (ComboIndex + 1 >= GetActiveSteps().Num()) return false;   // zincirin sonu
+	if (!CommitAbilityCost(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo)) return false;
 
 	ComboIndex++;
 	PlayStep(ComboIndex);
+	return true;
+}
+
+bool USLMeleeAttackAbility::CanMoveCancel() const
+{
+	return IsActive() && bCancelWindowOpen && !bNextQueued
+		&& GetWorld()->GetTimeSeconds() - CancelWindowOpenTime >= MoveCancelDelay;
+}
+
+bool USLMeleeAttackAbility::IsPlayerOwned() const
+{
+	const APawn* Pawn = Cast<APawn>(GetAvatarActorFromActorInfo());
+	return Pawn && Pawn->IsPlayerControlled();
 }
 
 void USLMeleeAttackAbility::OnMontageFinished()
@@ -237,6 +281,19 @@ void USLMeleeAttackAbility::OnWeaponHit(AActor* Target, const FHitResult& Hit)
 
 	// 4. Ses ve kıvılcım: GCN_Hit çarpma noktasında çalışır
 	TargetASC->ExecuteGameplayCue(SLGameplayTags::GameplayCue_Hit, CueParams);
+	if (USLCombatComponent* CombatComp = Avatar ? Avatar->FindComponentByClass<USLCombatComponent>() : nullptr)
+	{
+		CombatComp->PlayHitImpact(Hit, AttackType == ESLAttackType::Heavy);
+	}
+
+	// 5. Ağır vuruş: kamerada küçük bir görüş alanı itmesi
+	if (AttackType == ESLAttackType::Heavy)
+	{
+		if (USLCombatMomentSubsystem* Moments = USLCombatMomentSubsystem::Get(Avatar))
+		{
+			Moments->PlayHeavyHitMoment(Avatar);
+		}
+	}
 
 }
 
@@ -282,14 +339,35 @@ bool USLMeleeAttackAbility::TryLethalFinisher(ASLCharacterBase* Victim)
 	return USLFinisherAbility::Trigger(ASC, Avatar, Victim);
 }
 
-void USLMeleeAttackAbility::UpdateWarpTarget(const FSLAttackStep& Step) const
+void USLMeleeAttackAbility::UpdateWarpTarget(const FSLAttackStep& Step)
+{
+	const ASLCharacterBase* Avatar = Cast<ASLCharacterBase>(GetAvatarActorFromActorInfo());
+	WarpTarget = Avatar ? Avatar->FindMeleeTarget(MagnetRange, MagnetMaxAngle) : nullptr;
+	WarpStopDistance = Step.WarpStopDistance;
+	ApplyWarp(CVarMagnetDebug.GetValueOnGameThread() > 0);
+}
+
+void USLMeleeAttackAbility::TrackWarpTarget()
+{
+	const AActor* Target = WarpTarget.Get();
+	const UAbilitySystemComponent* TargetASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Target);
+
+	// Hedef yok ya da kaçıyor: son noktada kal (kaçış işe yarasın)
+	if (!Target || (TargetASC && TargetASC->HasMatchingGameplayTag(SLGameplayTags::State_Dodging)))
+	{
+		GetWorld()->GetTimerManager().ClearTimer(TrackTimer);
+		return;
+	}
+	ApplyWarp(/*bDebug*/ false);
+}
+
+void USLMeleeAttackAbility::ApplyWarp(bool bDebug) const
 {
 	ASLCharacterBase* Avatar = Cast<ASLCharacterBase>(GetAvatarActorFromActorInfo());
 	UMotionWarpingComponent* Warping = Avatar ? Avatar->GetMotionWarping() : nullptr;
 	if (!Warping) return;
 
-	const AActor* Target = Avatar->FindMeleeTarget(MagnetRange, MagnetMaxAngle);
-	const bool bDebug = CVarMagnetDebug.GetValueOnGameThread() > 0;
+	const AActor* Target = WarpTarget.Get();
 	if (!Target)
 	{
 		if (bDebug)
@@ -311,8 +389,8 @@ void USLMeleeAttackAbility::UpdateWarpTarget(const FSLAttackStep& Step) const
 	// Zaten daha yakınsa geri itmeyelim, yerinde dönsün. Nokta karakterin tam üstünde olursa
 	// "Facing" dönüşü yön bulamaz (yüz başka yere bakar), o yüzden hedefe doğru birkaç cm ileri koy.
 	constexpr float InPlaceNudge = 5.f;
-	const FVector Location = Dist > Step.WarpStopDistance
-		? Target->GetActorLocation() - Dir * Step.WarpStopDistance
+	const FVector Location = Dist > WarpStopDistance
+		? Target->GetActorLocation() - Dir * WarpStopDistance
 		: Avatar->GetActorLocation() + Dir * InPlaceNudge;
 
 	const FVector WarpLocation(Location.X, Location.Y, Avatar->GetActorLocation().Z);
@@ -338,7 +416,8 @@ float USLMeleeAttackAbility::GetOpeningWindup() const
 		if (ChainSteps.IsEmpty()) continue;
 		const float HitTime = FindFirstHitTime(ChainSteps[0].Montage);
 		if (HitTime < 0.f) return -1.f;   // WeaponTrace'i olmayan açılış: uyarı versin
-		if (Shortest < 0.f || HitTime < Shortest) Shortest = HitTime;
+		const float Scaled = HitTime / FMath::Max(PlayRate, 0.1f);
+		if (Shortest < 0.f || Scaled < Shortest) Shortest = Scaled;
 	}
 	return Shortest;
 }
@@ -430,7 +509,8 @@ void USLMeleeAttackAbility::BeginWindup(const UAnimMontage* Montage)
 
 	UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo();
 	const FGameplayTag Tag = GetWindupTag();
-	const float HitTime = FindFirstHitTime(Montage);
+	const float RawHitTime = FindFirstHitTime(Montage);
+	const float HitTime = RawHitTime > 0.f ? RawHitTime / FMath::Max(PlayRate, 0.1f) : RawHitTime;
 	if (!ASC || !Tag.IsValid() || HitTime <= 0.f)
 	{
 		if (Montage && HitTime < 0.f)
@@ -444,6 +524,14 @@ void USLMeleeAttackAbility::BeginWindup(const UAnimMontage* Montage)
 	ASC->SetLooseGameplayTagCount(Tag, 1);
 	GetWorld()->GetTimerManager().SetTimer(WindupTimer, FTimerDelegate::CreateUObject(this, &USLMeleeAttackAbility::EndWindup),
 		HitTime, false);
+
+	// Kılıç inene kadar hedefi izle: hızlı tıklarken düşman yer değiştirse de vuruş ona iner
+	if (WarpTarget.IsValid())
+	{
+		constexpr float TrackInterval = 1.f / 60.f;
+		GetWorld()->GetTimerManager().SetTimer(TrackTimer,
+			FTimerDelegate::CreateUObject(this, &USLMeleeAttackAbility::TrackWarpTarget), TrackInterval, true);
+	}
 }
 
 void USLMeleeAttackAbility::EndWindup()
@@ -451,10 +539,41 @@ void USLMeleeAttackAbility::EndWindup()
 	if (const UWorld* World = GetWorld())
 	{
 		World->GetTimerManager().ClearTimer(WindupTimer);
+		World->GetTimerManager().ClearTimer(TrackTimer);
 	}
 	if (UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo())
 	{
 		ASC->SetLooseGameplayTagCount(SLGameplayTags::State_Attack_Light_Windup, 0);
 		ASC->SetLooseGameplayTagCount(SLGameplayTags::State_Attack_Heavy_Windup, 0);
 	}
+}
+
+void USLMeleeAttackAbility::OpenCancelWindow()
+{
+	if (bCancelWindowOpen) return;
+	if (UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo())
+	{
+		ASC->AddLooseGameplayTag(SLGameplayTags::State_Window_Cancel);
+		bCancelWindowOpen = true;
+		CancelWindowOpenTime = GetWorld()->GetTimeSeconds();
+	}
+
+	// Vuruş sırasında tıklandıysa sonraki adım hemen. Montaj notify'ının içindeyiz: bir sonraki karede başlat.
+	if (bNextQueued && IsPlayerOwned())
+	{
+		GetWorld()->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			if (IsActive()) TryAdvanceCombo();
+		}));
+	}
+}
+
+void USLMeleeAttackAbility::CloseCancelWindow()
+{
+	if (!bCancelWindowOpen) return;
+	if (UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo())
+	{
+		ASC->RemoveLooseGameplayTag(SLGameplayTags::State_Window_Cancel);
+	}
+	bCancelWindowOpen = false;
 }

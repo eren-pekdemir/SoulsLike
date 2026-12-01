@@ -5,6 +5,27 @@ Tarih: 2026-11-26. Durum: **onaylandı (2026-11-26)**.
 
 Etiketler: **[Senin]** senin söylediğin, **[Öneri]** benim kararım.
 
+## 0. Yön değişikliği (2026-12-01)
+Bu bölüm aşağıdaki hedeflerin bir kısmını değiştirir. Çelişkide bu bölüm geçerlidir.
+
+- **[Senin]** Oyun daha hareketli ve bol VFX'li olacak. Referans: Phantom Blade Zero'nun **temposu ve görsel enerjisi**. Karakterleri, hareketleri ve görsel kimliği kopyalanmaz; kendi kimliğimiz (Doğu Asya esintili, "Chinese Ancient Guard" karakteri) korunur.
+- **[Senin]** İki el yerine **tek el** kılıç: daha akıcı, hızlı oynanış. Kaynak: RPG Animations Pack `OneHand_Base` / `OneHand_Up` (6 saldırı seti, atılma saldırıları, 12 skill, 17 bitirici; aynı iskelet).
+- **Kalkan "Uzun kombo, havada tutma, anime havası yok" hedefi:** uzun kombolar serbest. Havada tutma hâlâ hedef dışı.
+- **Kalanlar (değişmedi):** zorluk düşmanın iyi oynamasından gelir; düşman okur, bloklar, savuşturur, kaçar; saldırı jetonu ve adalet kuralları; parry ve gard kırma; yerde bitirici.
+
+### Tempo kuralları [Öneri]
+| Kural | Neden |
+|---|---|
+| Her saldırı, kılıç vurduktan sonra (WeaponTrace bitince) kendiliğinden iptal penceresi açar | Montajlara elle pencere koymadan akıcı zincir |
+| Kaçış her an saldırıyı keser (hazırlıkta da) | Oyuncu hiç "kilitli" hissetmez; ceza, düşmanın okumasından gelir |
+| Kaçıştan hemen sonra hafif saldırı = atılma saldırısı | Kaçış-saldırı akışı |
+| Saldırı oynatma hızı yetenekte ayarlanır (oyuncu ~1.2x) | Paket animasyonlarını yeniden yapmadan tempo |
+
+### Görsel kurallar [Öneri]
+- Kaynak öncelik: kütüphanedeki paketler (Hack And Slash FX, VFX Attack Trails, Slash Trail FX Elemental, KCISA Korean Traditional Pattern Effect, Niagara Mega VFX Pack), eksik kalan için Vefects'in ücretsiz Impact Frames ve Zoom Blur'u.
+- Efektler kodda tek yerden seçilir (Project Settings → SoulsLike Combat Feel); montajlara efekt notify'ı eklenmez.
+- Okunurluk korunur: düşman saldırı ipucu (parıltı + ses) en az oyuncunun efektleri kadar görünür kalmalı.
+
 ## 1. Hedef
 - **[Senin]** Souls-like olmak şart değil; hedef iyi bir dövüş.
 - **[Senin]** Ağır, her vuruşu hissedilen bir dövüş. Uzun kombo, havada tutma, anime havası yok.

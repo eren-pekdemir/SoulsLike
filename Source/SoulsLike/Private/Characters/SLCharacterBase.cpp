@@ -196,6 +196,8 @@ void ASLCharacterBase::BeginPlay()
 	
 	AbilitySystem->InitAbilityActorInfo(this, this);
 
+	LinkMeshParts();
+
 	// Can, karakter başına Blueprint'ten (önce üst sınır, sonra değer: clamp'e takılmasın)
 	AbilitySystem->SetNumericAttributeBase(USLAttributeSet::GetMaxHealthAttribute(), StartingHealth);
 	AbilitySystem->SetNumericAttributeBase(USLAttributeSet::GetHealthAttribute(), StartingHealth);
@@ -304,4 +306,24 @@ void ASLCharacterBase::Die(AActor* Killer, UAnimMontage* OverrideMontage)
 void ASLCharacterBase::OnDeathMontageBlendingOut(UAnimMontage* Montage, bool bInterrupted)
 {
 	GetMesh()->bPauseAnims = true;
+}
+
+void ASLCharacterBase::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+	LinkMeshParts();   // editör önizlemesinde de kafa gövdeyle birlikte görünsün
+}
+
+void ASLCharacterBase::LinkMeshParts()
+{
+	// Parçalı karakterler (ayrı kafa, zırh): gövdeye takılı her iskelet mesh'i gövdenin pozunu izler
+	TArray<USceneComponent*> MeshChildren;
+	GetMesh()->GetChildrenComponents(/*bIncludeAllDescendants*/ false, MeshChildren);
+	for (USceneComponent* Child : MeshChildren)
+	{
+		if (USkeletalMeshComponent* Part = Cast<USkeletalMeshComponent>(Child))
+		{
+			Part->SetLeaderPoseComponent(GetMesh());
+		}
+	}
 }

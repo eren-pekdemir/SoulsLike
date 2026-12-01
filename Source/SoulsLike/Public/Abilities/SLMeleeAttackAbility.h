@@ -16,18 +16,18 @@ struct FSLAttackStep
 {
 	GENERATED_BODY()
 
-	UPROPERTY(EditDefaultsOnly)
+	UPROPERTY(EditAnywhere)
 	TObjectPtr<UAnimMontage> Montage;
 
-	UPROPERTY(EditDefaultsOnly)
+	UPROPERTY(EditAnywhere)
 	float Damage = 25.f;
 	
-	UPROPERTY(EditDefaultsOnly) float HitStop = 0.06f;
-	UPROPERTY(EditDefaultsOnly) TSubclassOf<UCameraShakeBase> CameraShake;
-	UPROPERTY(EditDefaultsOnly) float ShakeScale = 1.f;
+	UPROPERTY(EditAnywhere) float HitStop = 0.06f;
+	UPROPERTY(EditAnywhere) TSubclassOf<UCameraShakeBase> CameraShake;
+	UPROPERTY(EditAnywhere) float ShakeScale = 1.f;
 
 	// Mıknatıs: bu adım hedefin bu kadar önünde durur (cm, kılıç menzili)
-	UPROPERTY(EditDefaultsOnly, Category = "Magnetism") float WarpStopDistance = 110.f;
+	UPROPERTY(EditAnywhere, Category = "Magnetism") float WarpStopDistance = 110.f;
 };
 
 // Ek bir kombo zinciri (ilk zincir yeteneğin kendi Steps listesi)
@@ -37,10 +37,10 @@ struct FSLComboChain
 	GENERATED_BODY()
 
 	// Sadece okunurluk için (ör. "A 1-6-5-3")
-	UPROPERTY(EditDefaultsOnly)
+	UPROPERTY(EditAnywhere)
 	FName Name;
 
-	UPROPERTY(EditDefaultsOnly)
+	UPROPERTY(EditAnywhere)
 	TArray<FSLAttackStep> Steps;
 };
 
@@ -64,6 +64,23 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, Category="Attack")
 	ESLAttackType AttackType = ESLAttackType::Light;
+
+	// Montaj oynatma hızı: tempo için (oyuncu ~1.2). Hazırlık süresi ve adalet kontrolü buna göre hesaplanır.
+	UPROPERTY(EditDefaultsOnly, Category = "Attack", meta = (ClampMin = "0.5", ClampMax = "2"))
+	float PlayRate = 1.f;
+
+	// Kaçışın içinden başlayabilir (atılma saldırısı). Başlarsa kaçışı keser.
+	UPROPERTY(EditDefaultsOnly, Category = "Attack")
+	bool bCanInterruptDodge = false;
+
+	virtual bool CanInterruptDodge() const override { return bCanInterruptDodge; }
+
+	// Yön tuşu saldırıyı bırakabilir mi: kılıç vurmuş, sonraki tık beklenmiyor ve tıklamaya kısa bir süre tanınmış
+	bool CanMoveCancel() const;
+
+	// Kılıç vurduktan sonra yön tuşunun saldırıyı kesmesi için beklenecek süre (sn): bu sürede tıklanırsa kombo sürer
+	UPROPERTY(EditDefaultsOnly, Category = "Attack", meta = (ClampMin = "0"))
+	float MoveCancelDelay = 0.25f;
 
 	// Yapay zekâ komboyu sürdürmek için bu olayı gönderir (oyuncunun tıklaması gibi)
 	FGameplayTag GetComboInputTag() const { return ComboInputTag; }
@@ -111,7 +128,17 @@ protected:
 
 private:
 	// Her adım başlarken hedefe göre warp noktasını günceller (hedef yoksa siler)
-	void UpdateWarpTarget(const FSLAttackStep& Step) const;
+	void UpdateWarpTarget(const FSLAttackStep& Step);
+
+	// Warp noktasını şu anki hedef konumuna göre yeniden hesaplar (hedef yoksa siler)
+	void ApplyWarp(bool bDebug) const;
+
+	// Hazırlık boyunca her karede: hedef hareket ettikçe nokta onu izler. Hedef kaçarsa takip durur.
+	void TrackWarpTarget();
+
+	TWeakObjectPtr<AActor> WarpTarget;
+	float WarpStopDistance = 110.f;
+	FTimerHandle TrackTimer;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Attack")
 	FGameplayTag ComboInputTag;
@@ -135,6 +162,19 @@ private:
 	static void ShakePlayerCameras(TSubclassOf<UCameraShakeBase> Shake, float Scale,
 		std::initializer_list<const ASLCharacterBase*> Characters);
 	FDelegateHandle WeaponHitHandle;
+	FDelegateHandle TraceEndedHandle;
+
+	// Tempo: kılıç vurduktan sonra iptal penceresi kendiliğinden açılır (kaçış, sonraki saldırı)
+	void OpenCancelWindow();
+	void CloseCancelWindow();
+	bool bCancelWindowOpen = false;
+	float CancelWindowOpenTime = 0.f;
+
+	// Sonraki kombo adımına geç (tıklama varsa, zincir bitmediyse). Geçtiyse true.
+	bool TryAdvanceCombo();
+
+	// Oyuncu: kılıç vurduktan sonra tıklama varsa sonraki adım hemen başlar (paketin geçiş anı beklenmez)
+	bool IsPlayerOwned() const;
 
 	// Hazırlık: montaj başından ilk WeaponTrace penceresine kadar sahibine Windup tag'i konur.
 	// Montajlara elle bir şey eklemek gerekmez; yapay zekâ bu tag'i görüp tepki verir.

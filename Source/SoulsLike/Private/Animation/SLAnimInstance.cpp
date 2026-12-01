@@ -8,6 +8,17 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 
+void USLAnimInstance::NativeInitializeAnimation()
+{
+	Super::NativeInitializeAnimation();
+
+	if (const ASLCharacterBase* CharacterBase = Cast<ASLCharacterBase>(TryGetPawnOwner()))
+	{
+		if (CharacterBase->GetFreeBlendSpace()) FreeBlendSpace = CharacterBase->GetFreeBlendSpace();
+		if (CharacterBase->GetStrafeBlendSpace()) StrafeBlendSpace = CharacterBase->GetStrafeBlendSpace();
+	}
+}
+
 void USLAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 {
 	Super::NativeUpdateAnimation(DeltaSeconds);

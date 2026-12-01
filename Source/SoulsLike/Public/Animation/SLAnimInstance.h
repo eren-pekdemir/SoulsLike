@@ -6,6 +6,8 @@
 #include "Animation/AnimInstance.h"
 #include "SLAnimInstance.generated.h"
 
+class UBlendSpace;
+
 /**
  * 
  */
@@ -15,6 +17,7 @@ class SOULSLIKE_API USLAnimInstance : public UAnimInstance
 	GENERATED_BODY()
 public:
 	
+	virtual void NativeInitializeAnimation() override;
 	virtual void NativeUpdateAnimation(float DeltaSeconds) override;
 	
 protected:
@@ -32,6 +35,14 @@ protected:
 	
 	UPROPERTY(BlueprintReadOnly, Category = "Movement")
 	bool bIsStrafing = false;
+
+	// Yürüme blend space'leri: karakter verirse onunki (oyuncu tek el), yoksa ABP'deki varsayılan (iki el).
+	// ABP'deki Blend Space Player düğümlerinin "Blend Space" alanı bunlara bağlanır.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Movement")
+	TObjectPtr<UBlendSpace> FreeBlendSpace;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Movement")
+	TObjectPtr<UBlendSpace> StrafeBlendSpace;
 	
 	
 };

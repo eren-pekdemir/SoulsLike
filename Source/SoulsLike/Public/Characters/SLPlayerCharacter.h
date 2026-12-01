@@ -46,6 +46,10 @@ private:
 	
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category =  "LockOn", meta = (AllowPrivateAccess = true))
 	TObjectPtr<USLLockOnComponent> LockComponent;
+
+	// Kamera hissi: omuz üstü, kilitli dövüş duruşu, görüş alanı itmesi
+	UPROPERTY(VisibleAnywhere, Category = "Camera")
+	TObjectPtr<class USLCameraRigComponent> CameraRig;
 	
 	void TryActivateOrBuffer(TSubclassOf<UGameplayAbility> Ability);
 
@@ -70,6 +74,23 @@ protected:
 	
 	UPROPERTY(EditDefaultsOnly, Category = "Attack")
 	TSubclassOf<UGameplayAbility> LightAttackAbility;
+
+	// Kaçış sırasında ya da hemen ardından hafif saldırı: atılma saldırısı (yetenekte "Can Interrupt Dodge" açık olmalı)
+	UPROPERTY(EditDefaultsOnly, Category = "Attack")
+	TSubclassOf<UGameplayAbility> DashAttackAbility;
+
+	// Kaçış bittikten sonra bu süre içinde basılan hafif saldırı da atılma saldırısı olur (sn)
+	UPROPERTY(EditDefaultsOnly, Category = "Attack", meta = (ClampMin = "0"))
+	float DashAttackWindow = 0.3f;
+
+	float LastDodgeEndTime = -100.f;
+	bool IsInDashAttackWindow() const;
+
+	// Vuruştan sonra yön tuşu bu kadar basılıysa saldırı bırakılır (0..1)
+	UPROPERTY(EditDefaultsOnly, Category = "Attack", meta = (ClampMin = "0", ClampMax = "1"))
+	float MoveCancelThreshold = 0.5f;
+
+	void CancelActiveAttack();
 	
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TObjectPtr<UInputAction> HeavyAttackAction;

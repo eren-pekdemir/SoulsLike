@@ -4,6 +4,7 @@
 #include "Combat/SLCombatMomentSubsystem.h"
 
 #include "Camera/PlayerCameraManager.h"
+#include "Camera/SLCameraRigComponent.h"
 #include "Combat/SLCombatFeelSettings.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
@@ -31,6 +32,7 @@ void USLCombatMomentSubsystem::PlayParryMoment(const AActor* Attacker, const AAc
 	if (!IsPlayer(Attacker) && !IsPlayer(Defender)) return;
 
 	const USLCombatFeelSettings* Settings = GetDefault<USLCombatFeelSettings>();
+	KickPlayerCamera(Settings->ParryFovKick);
 	PlayMoment(Settings->ParrySlowMoDilation, Settings->ParrySlowMoTime, Settings->ParryFlashAlpha, HitStopDuration);
 }
 
@@ -39,8 +41,23 @@ void USLCombatMomentSubsystem::PlayGuardBreakMoment(const AActor* Attacker, floa
 	if (!IsPlayer(Attacker)) return;
 
 	const USLCombatFeelSettings* Settings = GetDefault<USLCombatFeelSettings>();
+	KickPlayerCamera(Settings->GuardBreakFovKick);
 	PlayMoment(Settings->GuardBreakSlowMoDilation, Settings->GuardBreakSlowMoTime, Settings->GuardBreakFlashAlpha,
 		HitStopDuration);
+}
+
+void USLCombatMomentSubsystem::PlayHeavyHitMoment(const AActor* Attacker)
+{
+	if (IsPlayer(Attacker)) KickPlayerCamera(GetDefault<USLCombatFeelSettings>()->HeavyHitFovKick);
+}
+
+void USLCombatMomentSubsystem::KickPlayerCamera(float ExtraFieldOfView) const
+{
+	if (ExtraFieldOfView <= 0.f) return;
+	if (USLCameraRigComponent* Rig = USLCameraRigComponent::FindOn(UGameplayStatics::GetPlayerPawn(this, 0)))
+	{
+		Rig->Kick(ExtraFieldOfView);
+	}
 }
 
 void USLCombatMomentSubsystem::PlayMoment(float Dilation, float RealTime, float FlashAlpha, float HitStopDuration)

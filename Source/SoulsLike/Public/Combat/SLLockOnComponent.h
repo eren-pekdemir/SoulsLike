@@ -49,8 +49,15 @@ private:
 
 	float TimeOutOfSight = 0.f;
 	
+	// Kilitliyken kameranın eğimi: kameradan hedefe bakış + bu kadar, sonra [MinPitch, MaxPitch]
 	UPROPERTY(EditDefaultsOnly, Category = "LockOn")
-	float PitchOffset = -15.f;
+	float PitchOffset = -5.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "LockOn")
+	float MinPitch = -20.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "LockOn")
+	float MaxPitch = 5.f;
 	
 	bool ShouldBreakLock(float DeltaTime);
 	void UpdateCamera(float DeltaTime) const;

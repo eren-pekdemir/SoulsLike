@@ -21,6 +21,12 @@ public:
 		const FGameplayTagContainer* TargetTags = nullptr,
 		FGameplayTagContainer* OptionalRelevantTags = nullptr) const override;
 
+	// Saldırı sürerken başlayabilir mi (kaçış: evet). Başlarsa saldırıyı keser.
+	virtual bool CanInterruptAttack() const { return false; }
+
+	// Kaçış sürerken başlayabilir mi (atılma saldırısı: evet). Başlarsa kaçışı keser.
+	virtual bool CanInterruptDodge() const { return false; }
+
 	// Düşmanların staminası yok: ne zaman saldıracağına/kaçacağına beyni karar verir
 	virtual bool CheckCost(const FGameplayAbilitySpecHandle Handle,
 		const FGameplayAbilityActorInfo* ActorInfo,

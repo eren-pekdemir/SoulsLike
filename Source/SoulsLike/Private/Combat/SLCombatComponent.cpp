@@ -37,12 +37,32 @@ void USLCombatComponent::BeginWeaponTrace()
 
 	PlaySwingSound();
 	StartTrail();
+	PlaySlash();
+}
+
+void USLCombatComponent::PlaySlash()
+{
+	if (IsEnemy()) return;   // düşman saldırıları okunur kalsın: kesik yayı yalnızca oyuncuda
+
+	const USLCombatFeelSettings* Settings = GetDefault<USLCombatFeelSettings>();
+	const ASLCharacterBase* Character = Cast<ASLCharacterBase>(GetOwner());
+	const UStaticMeshComponent* WeaponMesh = Character ? Character->GetWeaponMesh() : nullptr;
+	if (!WeaponMesh || Settings->SlashEffect.IsNull()) return;
+
+	UNiagaraSystem* Slash = Settings->SlashEffect.LoadSynchronous();
+	FVector Mid, Dir;
+	if (!Slash || !GetBladePoint(0.5f, Mid, Dir)) return;
+
+	const FRotator Rotation = (Settings->SlashRotationOffset.Quaternion() * WeaponMesh->GetComponentQuat()).Rotator();
+	const float Scale = Settings->SlashScale * (IsHeavySwing() ? Settings->HeavySlashScale : 1.f);
+	UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), Slash, Mid, Rotation, FVector(Scale));
 }
 
 void USLCombatComponent::EndWeaponTrace()
 {
 	bTracing = false;
 	StopTrail();
+	OnWeaponTraceEnded.Broadcast();
 }
 
 bool USLCombatComponent::IsHeavySwing() const
@@ -176,11 +196,32 @@ void USLCombatComponent::PlayVoice(ESLVoice Voice)
 
 void USLCombatComponent::UpdateTrailDirection()
 {
-	FVector Point, Direction;
-	if (TrailComponent && GetBladePoint(0.5f, Point, Direction))
+	if (!TrailComponent) return;
+	const USLCombatFeelSettings* Settings = GetDefault<USLCombatFeelSettings>();
+
+	FVector Start, End, Direction;
+	if (GetBladePoint(0.f, Start, Direction) && GetBladePoint(1.f, End, Direction))
 	{
-		TrailComponent->SetVariableVec3(GetDefault<USLCombatFeelSettings>()->TrailDirectionParameter, Direction);
+		TrailComponent->SetVariableVec3(Settings->TrailDirectionParameter, Direction);
+		// İki noktalı izler (ör. TrailPack) kılıç ağzını bu iki noktadan çizer
+		TrailComponent->SetVariableVec3(Settings->TrailStartParameter, Start);
+		TrailComponent->SetVariableVec3(Settings->TrailEndParameter, End);
 	}
+}
+
+void USLCombatComponent::PlayHitImpact(const FHitResult& Hit, bool bHeavy) const
+{
+	const USLCombatFeelSettings* Settings = GetDefault<USLCombatFeelSettings>();
+	if (Settings->HitImpactEffect.IsNull()) return;
+
+	UNiagaraSystem* Effect = Settings->HitImpactEffect.LoadSynchronous();
+	if (!Effect) return;
+
+	const float Scale = Settings->HitImpactScale * (bHeavy ? Settings->HeavyImpactScale : 1.f);
+	const FVector Location = Hit.ImpactPoint.IsNearlyZero() ? FVector(Hit.Location) : FVector(Hit.ImpactPoint);
+	// Efekt çarpma yüzeyinden dışarı baksın
+	const FRotator Rotation = Hit.ImpactNormal.IsNearlyZero() ? FRotator::ZeroRotator : Hit.ImpactNormal.Rotation();
+	UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), Effect, Location, Rotation, FVector(Scale));
 }
 
 void USLCombatComponent::StopTrail()

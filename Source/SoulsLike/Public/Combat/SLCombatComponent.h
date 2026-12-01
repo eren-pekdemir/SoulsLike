@@ -23,8 +23,14 @@ public:
 
 	FSLOnWeaponHit OnWeaponHit;
 
+	// Kılıcın hasar penceresi kapandı (WeaponTrace bitti): saldırı iptal penceresini açar
+	FSimpleMulticastDelegate OnWeaponTraceEnded;
+
 	// Saldırı hazırlığı başladı: düşmansa kılıç ucunda parıltı (ilk adımda) ve efor sesi
 	void PlayTelegraph(bool bHeavy, bool bFirstStep);
+
+	// Hasar veren isabet: çarpma noktasında vuruş efekti (Combat Feel -> Impact)
+	void PlayHitImpact(const FHitResult& Hit, bool bHeavy) const;
 
 	// Efor / acı / ölüm sesi. Yalnızca düşmanlar (oyuncu karakteri sessiz kalır).
 	void PlayVoice(ESLVoice Voice);
@@ -41,6 +47,7 @@ private:
 	// Savurma hissi: ses + kılıç izi (ayarlar: Project Settings -> SoulsLike Combat Feel)
 	void PlaySwingSound();
 	void StartTrail();
+	void PlaySlash();
 	void StopTrail();
 	void UpdateTrailDirection();
 	bool IsHeavySwing() const;

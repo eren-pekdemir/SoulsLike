@@ -15,6 +15,7 @@ class UGameplayAbility;
 class UGameplayEffect;
 class USLCombatComponent;
 class UMotionWarpingComponent;
+class UBlendSpace;
 
 UCLASS(Abstract)
 class SOULSLIKE_API ASLCharacterBase : public ACharacter, public IAbilitySystemInterface
@@ -26,6 +27,9 @@ public:
 	ASLCharacterBase();
 	
 	virtual bool IsStrafing() const { return false; }
+
+	UBlendSpace* GetFreeBlendSpace() const { return FreeBlendSpace; }
+	UBlendSpace* GetStrafeBlendSpace() const { return StrafeBlendSpace; }
 
 	// Kaçışın yönü (dünya). Oyuncu: son yön girdisi. Düşman: beyninin seçtiği yön.
 	virtual FVector GetDodgeInput() const { return GetLastMovementInputVector(); }
@@ -65,6 +69,8 @@ public:
 protected:
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
+
+	virtual void OnConstruction(const FTransform& Transform) override;
 	
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
 	TObjectPtr<UStaticMeshComponent> WeaponMesh;
@@ -75,6 +81,13 @@ protected:
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<USLAttributeSet> Attributes;
 	
+	// Yürüme blend space'leri (boş = ABP'deki varsayılan). Silah duruşuna göre: oyuncu tek el.
+	UPROPERTY(EditDefaultsOnly, Category = "Animation")
+	TObjectPtr<UBlendSpace> FreeBlendSpace;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Animation")
+	TObjectPtr<UBlendSpace> StrafeBlendSpace;
+
 	// Başlangıç canı (Health ve MaxHealth)
 	UPROPERTY(EditDefaultsOnly, Category = "Health", meta = (ClampMin = "1"))
 	float StartingHealth = 100.f;
@@ -153,6 +166,9 @@ private:
 	// Blok kaynağını (Guard ya da Stamina) düşürür, kalan değeri döner
 	float SpendBlockResource(ESLAttackType Type);
 	void SendEventToSelf(FGameplayTag EventTag, AActor* EventInstigator);
+
+	// Gövdeye takılı iskelet mesh parçalarını (kafa vb.) gövdenin pozuna bağlar
+	void LinkMeshParts();
 
 	// Ölüm montajı bitmeye başladı: son pozda kal
 	void OnDeathMontageBlendingOut(UAnimMontage* Montage, bool bInterrupted);

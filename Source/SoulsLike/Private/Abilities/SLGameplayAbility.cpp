@@ -18,8 +18,8 @@ bool USLGameplayAbility::CanActivateAbility(const FGameplayAbilitySpecHandle Han
 	
 	// Karakter meşgulse başlama; ama iptal penceresi açıksa başla.
 	FGameplayTagContainer BusyTags;
-	BusyTags.AddTag(SLGameplayTags::State_Attacking);
-	BusyTags.AddTag(SLGameplayTags::State_Dodging);
+	if (!CanInterruptAttack()) BusyTags.AddTag(SLGameplayTags::State_Attacking);
+	if (!CanInterruptDodge()) BusyTags.AddTag(SLGameplayTags::State_Dodging);
 	BusyTags.AddTag(SLGameplayTags::State_HitReact);
 	BusyTags.AddTag(SLGameplayTags::State_Staggered);
 	BusyTags.AddTag(SLGameplayTags::State_Down);
