@@ -139,6 +139,8 @@ void ASLPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 		EIC->BindAction(LightAttackAction, ETriggerEvent::Started, this, &ASLPlayerCharacter::LightAttack);
 		EIC->BindAction(HeavyAttackAction, ETriggerEvent::Started, this, &ASLPlayerCharacter::HeavyAttack);
 		EIC->BindAction(DodgeAction, ETriggerEvent::Started, this, &ASLPlayerCharacter::Dodge);
+		if (SkillAction1) EIC->BindAction(SkillAction1, ETriggerEvent::Started, this, &ASLPlayerCharacter::Skill1);
+		if (SkillAction2) EIC->BindAction(SkillAction2, ETriggerEvent::Started, this, &ASLPlayerCharacter::Skill2);
 		EIC->BindAction(BlockAction, ETriggerEvent::Started, this, &ASLPlayerCharacter::BlockStarted);
 		EIC->BindAction(BlockAction, ETriggerEvent::Completed, this, &ASLPlayerCharacter::BlockReleased);
 	}
@@ -197,6 +199,16 @@ void ASLPlayerCharacter::HeavyAttack(const FInputActionValue& Value)
 		this, SLGameplayTags::Event_Input_HeavyAttack, FGameplayEventData());
 
 	TryActivateOrBuffer(HeavyAttackAbility);
+}
+
+void ASLPlayerCharacter::Skill1(const FInputActionValue& Value)
+{
+	if (SkillAbility1) TryActivateOrBuffer(SkillAbility1);
+}
+
+void ASLPlayerCharacter::Skill2(const FInputActionValue& Value)
+{
+	if (SkillAbility2) TryActivateOrBuffer(SkillAbility2);
 }
 
 void ASLPlayerCharacter::Dodge(const FInputActionValue& Value)

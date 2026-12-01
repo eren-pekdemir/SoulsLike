@@ -65,6 +65,17 @@ void USLCombatMomentSubsystem::PlayImpactFrame(const FVector& Location)
 	}
 }
 
+void USLCombatMomentSubsystem::PlaySkillMoment(const AActor* Source)
+{
+	if (!IsPlayer(Source)) return;
+	const USLCombatFeelSettings* Settings = GetDefault<USLCombatFeelSettings>();
+	LastImpactFrameTime = -100.f;   // özel hamle her zaman çakar
+	PlayImpactFrame(Source->GetActorLocation() + FVector(0.f, 0.f, 60.f));
+	Flash(Settings->ParryFlashAlpha);
+	KickPlayerCamera(Settings->GuardBreakFovKick);
+	PlayZoomBlur(Source);
+}
+
 void USLCombatMomentSubsystem::PlayZoomBlur(const AActor* Source)
 {
 	if (!IsPlayer(Source)) return;

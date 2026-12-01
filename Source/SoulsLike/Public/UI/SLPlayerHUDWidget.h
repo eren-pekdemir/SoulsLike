@@ -26,4 +26,5 @@ private:
 
 	UPROPERTY() TObjectPtr<USLStatBarWidget> HealthBar;
 	UPROPERTY() TObjectPtr<USLStatBarWidget> StaminaBar;
+	UPROPERTY() TObjectPtr<USLStatBarWidget> FocusBar;
 };

@@ -75,6 +75,22 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Attack")
 	TSubclassOf<UGameplayAbility> LightAttackAbility;
 
+	// Özel hamleler (Focus harcar)
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> SkillAction1;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> SkillAction2;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Skill")
+	TSubclassOf<UGameplayAbility> SkillAbility1;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Skill")
+	TSubclassOf<UGameplayAbility> SkillAbility2;
+
+	void Skill1(const FInputActionValue& Value);
+	void Skill2(const FInputActionValue& Value);
+
 	// Kaçış sırasında ya da hemen ardından hafif saldırı: atılma saldırısı (yetenekte "Can Interrupt Dodge" açık olmalı)
 	UPROPERTY(EditDefaultsOnly, Category = "Attack")
 	TSubclassOf<UGameplayAbility> DashAttackAbility;

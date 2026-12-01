@@ -38,6 +38,7 @@ void USLCombatComponent::BeginWeaponTrace()
 	PlaySwingSound();
 	StartTrail();
 	PlaySlash();
+	OnWeaponTraceBegan.Broadcast();
 }
 
 void USLCombatComponent::PlaySlash()

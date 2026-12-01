@@ -26,6 +26,9 @@ public:
 	// Kılıcın hasar penceresi kapandı (WeaponTrace bitti): saldırı iptal penceresini açar
 	FSimpleMulticastDelegate OnWeaponTraceEnded;
 
+	// Kılıcın hasar penceresi açıldı: özel hamle kesik yayını burada çıkarır
+	FSimpleMulticastDelegate OnWeaponTraceBegan;
+
 	// Saldırı hazırlığı başladı: düşmansa kılıç ucunda parıltı (ilk adımda) ve efor sesi
 	void PlayTelegraph(bool bHeavy, bool bFirstStep);
 

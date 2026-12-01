@@ -75,6 +75,9 @@ public:
 
 	virtual bool CanInterruptDodge() const override { return bCanInterruptDodge; }
 
+	// Bu saldırı isabet edince sahibine Focus kazandırır mı (özel hamleler kazandırmaz)
+	virtual bool GrantsFocus() const { return true; }
+
 	// Yön tuşu saldırıyı bırakabilir mi: kılıç vurmuş, sonraki tık beklenmiyor ve tıklamaya kısa bir süre tanınmış
 	bool CanMoveCancel() const;
 

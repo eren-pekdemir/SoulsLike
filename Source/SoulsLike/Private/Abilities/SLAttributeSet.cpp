@@ -14,6 +14,8 @@ USLAttributeSet::USLAttributeSet()
 	InitMaxStamina(100.f);
 	InitGuard(100.f);
 	InitMaxGuard(100.f);
+	InitFocus(0.f);
+	InitMaxFocus(100.f);
 }
 
 void USLAttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute, float& NewValue)
@@ -32,6 +34,10 @@ void USLAttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute, fl
 	{
 		NewValue = FMath::Clamp(NewValue, 0.f, GetMaxGuard());
 	}
+	if (Attribute == GetFocusAttribute())
+	{
+		NewValue = FMath::Clamp(NewValue, 0.f, GetMaxFocus());
+	}
 }
 
 void USLAttributeSet::PreAttributeBaseChange(const FGameplayAttribute& Attribute, float& NewValue) const
@@ -49,6 +55,10 @@ void USLAttributeSet::PreAttributeBaseChange(const FGameplayAttribute& Attribute
 	if (Attribute == GetGuardAttribute())
 	{
 		NewValue = FMath::Clamp(NewValue, 0.f, GetMaxGuard());
+	}
+	if (Attribute == GetFocusAttribute())
+	{
+		NewValue = FMath::Clamp(NewValue, 0.f, GetMaxFocus());
 	}
 }
 

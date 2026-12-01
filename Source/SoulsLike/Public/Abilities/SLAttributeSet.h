@@ -46,4 +46,13 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Guard")
 	FGameplayAttributeData MaxGuard;
 	ATTRIBUTE_ACCESSORS_BASIC(USLAttributeSet, MaxGuard)
+
+	// Odak: vuruş, gard kırma ve parry ile dolar, özel hamleler harcar (oyuncu)
+	UPROPERTY(BlueprintReadOnly, Category = "Focus")
+	FGameplayAttributeData Focus;
+	ATTRIBUTE_ACCESSORS_BASIC(USLAttributeSet, Focus)
+
+	UPROPERTY(BlueprintReadOnly, Category = "Focus")
+	FGameplayAttributeData MaxFocus;
+	ATTRIBUTE_ACCESSORS_BASIC(USLAttributeSet, MaxFocus)
 };

@@ -53,6 +53,9 @@ public:
 
 	float GetHealth() const;
 
+	// Odak ekle (yalnızca oyuncu): vuruş, gard kırma, parry
+	void AddFocus(float Amount);
+
 	// Saldırısı savuşturuldu: sendeler ve savunmasız kalır (StaggerDuration kadar)
 	void ReceiveParried(AActor* Parrier);
 	

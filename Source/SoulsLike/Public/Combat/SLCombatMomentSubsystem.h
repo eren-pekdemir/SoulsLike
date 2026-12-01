@@ -28,6 +28,9 @@ public:
 	// Vuruş çakması (Impact Frame) bu noktada; bekleme süresindeyse atlanır
 	void PlayImpactFrame(const FVector& Location);
 
+	// Özel hamle başlangıcı: ekran çakması, parlama, kamera itmesi
+	void PlaySkillMoment(const AActor* Source);
+
 	// Hız bulanıklığı (Zoom Blur): oyuncunun atılma anı
 	void PlayZoomBlur(const AActor* Source);
 

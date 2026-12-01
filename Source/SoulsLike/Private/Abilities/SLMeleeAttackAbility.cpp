@@ -14,6 +14,7 @@
 #include "Characters/SLCharacterBase.h"
 #include "Combat/SLCombatComponent.h"
 #include "Combat/SLCombatMomentSubsystem.h"
+#include "Combat/SLCombatFeelSettings.h"
 #include "Animation/AnimMontage.h"
 #include "Animation/SLAnimNotifyState_WeaponTrace.h"
 #include "TimerManager.h"
@@ -231,6 +232,26 @@ void USLMeleeAttackAbility::OnWeaponHit(AActor* Target, const FHitResult& Hit)
 
 	// 0. Sonuca vurulan taraf karar verir (blok, ileride parry ve gard kırılması)
 	const ESLHitResult Result = TargetChar ? TargetChar->ResolveHit(Avatar, AttackType) : ESLHitResult::Hit;
+
+	// Odak: saldıran (oyuncu) isabetle, savunan (oyuncu) parry ile kazanır
+	const USLCombatFeelSettings* Feel = GetDefault<USLCombatFeelSettings>();
+	if (Avatar && GrantsFocus())
+	{
+		switch (Result)
+		{
+		case ESLHitResult::Hit:
+		case ESLHitResult::Knockdown:
+			Avatar->AddFocus(AttackType == ESLAttackType::Heavy ? Feel->FocusPerHeavyHit : Feel->FocusPerLightHit);
+			break;
+		case ESLHitResult::Blocked:     Avatar->AddFocus(Feel->FocusPerBlockedHit); break;
+		case ESLHitResult::GuardBroken: Avatar->AddFocus(Feel->FocusPerGuardBreak); break;
+		default: break;
+		}
+	}
+	if (Result == ESLHitResult::Parried && TargetChar)
+	{
+		TargetChar->AddFocus(Feel->FocusPerParry);
+	}
 	if (Result == ESLHitResult::Blocked)
 	{
 		// Hasar yok: kısa donma, sert metal sarsıntısı, kıvılcım

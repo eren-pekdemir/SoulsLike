@@ -1,0 +1,61 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Abilities/SLMeleeAttackAbility.h"
+#include "SLSkillAbility.generated.h"
+
+class UNiagaraSystem;
+
+/**
+ * Özel hamle: Focus harcayan, gösterişli bir saldırı. Saldırı yeteneğinin her şeyini kullanır
+ * (mıknatıs, hasar, iz, hitstop); üstüne:
+ *  - başlarken Focus harcanır, ekran çakması ve kamera itmesi,
+ *  - hamle boyunca dokunulmazlık,
+ *  - her vuruşta kılıcın açısıyla büyük bir kesik yayı (SkillSlashEffect),
+ *  - Focus kazandırmaz.
+ */
+UCLASS()
+class SOULSLIKE_API USLSkillAbility : public USLMeleeAttackAbility
+{
+	GENERATED_BODY()
+
+public:
+	virtual bool CanActivateAbility(const FGameplayAbilitySpecHandle Handle,
+		const FGameplayAbilityActorInfo* ActorInfo,
+		const FGameplayTagContainer* SourceTags = nullptr,
+		const FGameplayTagContainer* TargetTags = nullptr,
+		FGameplayTagContainer* OptionalRelevantTags = nullptr) const override;
+
+	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle,
+		const FGameplayAbilityActorInfo* ActorInfo,
+		const FGameplayAbilityActivationInfo ActivationInfo,
+		const FGameplayEventData* TriggerEventData) override;
+
+	virtual void EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+		const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled) override;
+
+	virtual bool GrantsFocus() const override { return false; }
+
+protected:
+	// Gereken ve harcanan Focus (bar 0..100)
+	UPROPERTY(EditDefaultsOnly, Category = "Skill", meta = (ClampMin = "0"))
+	float FocusCost = 50.f;
+
+	// Her vuruşun başında kılıcın açısıyla çıkan büyük kesik (ör. Hack & Slash)
+	UPROPERTY(EditDefaultsOnly, Category = "Skill")
+	TObjectPtr<UNiagaraSystem> SkillSlashEffect;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Skill", meta = (ClampMin = "0"))
+	float SkillSlashScale = 0.6f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Skill")
+	FRotator SkillSlashRotationOffset = FRotator::ZeroRotator;
+
+private:
+	void SpawnSkillSlash();
+
+	FDelegateHandle TraceBeganHandle;
+	bool bInvulnerable = false;
+};

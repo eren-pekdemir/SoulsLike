@@ -121,6 +121,24 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Guard Break", meta = (ClampMin = "0", ClampMax = "1"))
 	float GuardBreakFlashAlpha = 0.06f;
 
+	// --- Odak (özel hamle enerjisi) kazanımı, bar 0..100 ---
+	UPROPERTY(Config, EditAnywhere, Category = "Focus", meta = (ClampMin = "0"))
+	float FocusPerLightHit = 6.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Focus", meta = (ClampMin = "0"))
+	float FocusPerHeavyHit = 10.f;
+
+	// Düşman bloklasa da az bir kazanç: saldırgan oyun ödüllensin
+	UPROPERTY(Config, EditAnywhere, Category = "Focus", meta = (ClampMin = "0"))
+	float FocusPerBlockedHit = 2.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Focus", meta = (ClampMin = "0"))
+	float FocusPerGuardBreak = 15.f;
+
+	// Parry en çok ödüllenen hareket
+	UPROPERTY(Config, EditAnywhere, Category = "Focus", meta = (ClampMin = "0"))
+	float FocusPerParry = 25.f;
+
 	// --- Ekran efektleri (Vefects): yalnızca önemli anlar, oyuncu dahilken ---
 	// Vuruş çakması: parry, gard kırılması, bitirici darbesi
 	UPROPERTY(Config, EditAnywhere, Category = "Screen FX")

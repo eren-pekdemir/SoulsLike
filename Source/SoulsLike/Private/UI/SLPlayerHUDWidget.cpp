@@ -23,6 +23,12 @@ namespace
 	const FLinearColor HudHealthColor(0.45f, 0.03f, 0.03f);
 	const FLinearColor HudStaminaColor(0.42f, 0.48f, 0.22f);
 	const FLinearColor HudTrailColor(0.85f, 0.7f, 0.55f, 0.9f);
+	const FVector2D HudFocusSize(220.f, 5.f);
+	// Odak: dolarken sönük altın, bir hamleye yetince (yarım) altın, tam dolunca parlak
+	const FLinearColor HudFocusDim(0.35f, 0.28f, 0.1f);
+	const FLinearColor HudFocusReady(0.95f, 0.72f, 0.2f);
+	const FLinearColor HudFocusFull(1.f, 0.95f, 0.75f);
+	constexpr float HudFocusReadyRatio = 0.5f;
 
 	float HudRatio(const UAbilitySystemComponent* ASC, const FGameplayAttribute& Value, const FGameplayAttribute& Max)
 	{
@@ -59,6 +65,11 @@ void USLPlayerHUDWidget::BuildTree()
 	StaminaBar->Setup(HudStaminaSize, HudStaminaColor, HudTrailColor);
 	UVerticalBoxSlot* StaminaSlot = Column->AddChildToVerticalBox(StaminaBar);
 	StaminaSlot->SetPadding(FMargin(0.f, HudBarGap, 0.f, 0.f));
+
+	FocusBar = WidgetTree->ConstructWidget<USLStatBarWidget>(USLStatBarWidget::StaticClass(), TEXT("Focus"));
+	FocusBar->Setup(HudFocusSize, HudFocusDim, HudTrailColor);
+	UVerticalBoxSlot* FocusSlot = Column->AddChildToVerticalBox(FocusBar);
+	FocusSlot->SetPadding(FMargin(0.f, HudBarGap, 0.f, 0.f));
 }
 
 void USLPlayerHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
@@ -75,5 +86,11 @@ void USLPlayerHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTi
 	if (StaminaBar)
 	{
 		StaminaBar->SetPercent(HudRatio(ASC, USLAttributeSet::GetStaminaAttribute(), USLAttributeSet::GetMaxStaminaAttribute()));
+	}
+	if (FocusBar)
+	{
+		const float Focus = HudRatio(ASC, USLAttributeSet::GetFocusAttribute(), USLAttributeSet::GetMaxFocusAttribute());
+		FocusBar->SetPercent(Focus);
+		FocusBar->SetFillColor(Focus >= 0.999f ? HudFocusFull : (Focus >= HudFocusReadyRatio ? HudFocusReady : HudFocusDim));
 	}
 }

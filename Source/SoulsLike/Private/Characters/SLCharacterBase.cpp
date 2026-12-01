@@ -258,6 +258,14 @@ bool ASLCharacterBase::IsBlockingAgainst(const AActor* Attacker) const
 		&& SLCombat::GetHitDirection(this, Attacker) == ESLHitDirection::Front;
 }
 
+void ASLCharacterBase::AddFocus(float Amount)
+{
+	if (Amount <= 0.f || !IsPlayerControlled() || IsDead()) return;
+	const float Current = AbilitySystem->GetNumericAttribute(USLAttributeSet::GetFocusAttribute());
+	const float Max = AbilitySystem->GetNumericAttribute(USLAttributeSet::GetMaxFocusAttribute());
+	AbilitySystem->SetNumericAttributeBase(USLAttributeSet::GetFocusAttribute(), FMath::Min(Current + Amount, Max));
+}
+
 float ASLCharacterBase::GetHealth() const
 {
 	return Attributes->GetHealth();
