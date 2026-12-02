@@ -33,7 +33,7 @@ void USLCombatMomentSubsystem::PlayParryMoment(const AActor* Attacker, const AAc
 	const FVector& Location)
 {
 	if (!IsPlayer(Attacker) && !IsPlayer(Defender)) return;
-	PlayImpactFrame(Location);
+	// Normal parry sık olur: ekran çakması yok (gard kırılmasına saklı)
 
 	const USLCombatFeelSettings* Settings = GetDefault<USLCombatFeelSettings>();
 	KickPlayerCamera(Settings->ParryFovKick);
@@ -63,6 +63,15 @@ void USLCombatMomentSubsystem::PlayImpactFrame(const FVector& Location)
 		LastImpactFrameTime = Now;
 		UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), Effect, Location);
 	}
+}
+
+void USLCombatMomentSubsystem::PlayPerfectDodgeMoment(const AActor* Source)
+{
+	if (!IsPlayer(Source)) return;
+	const USLCombatFeelSettings* Settings = GetDefault<USLCombatFeelSettings>();
+	KickPlayerCamera(Settings->ParryFovKick);
+	PlayZoomBlur(Source);
+	PlayMoment(Settings->PerfectDodgeSlowMoDilation, Settings->PerfectDodgeSlowMoTime, Settings->ParryFlashAlpha, 0.01f);
 }
 
 void USLCombatMomentSubsystem::PlaySkillMoment(const AActor* Source)

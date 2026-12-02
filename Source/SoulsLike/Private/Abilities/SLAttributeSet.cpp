@@ -14,7 +14,7 @@ USLAttributeSet::USLAttributeSet()
 	InitMaxStamina(100.f);
 	InitGuard(100.f);
 	InitMaxGuard(100.f);
-	InitFocus(0.f);
+	InitFocus(100.f);   // Sha-Chi gibi: dolu başlar, blok ve özel hamleler harcar
 	InitMaxFocus(100.f);
 }
 

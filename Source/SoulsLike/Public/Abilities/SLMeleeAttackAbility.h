@@ -168,6 +168,9 @@ private:
 	FDelegateHandle TraceEndedHandle;
 
 	// Tempo: kılıç vurduktan sonra iptal penceresi kendiliğinden açılır (kaçış, sonraki saldırı)
+	// Parry: kıvılcım ve keskin metal sesi (Combat Feel -> Parry)
+	void PlayParryFeedback(const FHitResult& Hit) const;
+
 	void OpenCancelWindow();
 	void CloseCancelWindow();
 	bool bCancelWindowOpen = false;

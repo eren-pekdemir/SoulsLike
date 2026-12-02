@@ -28,6 +28,9 @@ public:
 	// Vuruş çakması (Impact Frame) bu noktada; bekleme süresindeyse atlanır
 	void PlayImpactFrame(const FVector& Location);
 
+	// Kusursuz kaçış: kısa yavaşlama, hız bulanıklığı, hafif parlama
+	void PlayPerfectDodgeMoment(const AActor* Source);
+
 	// Özel hamle başlangıcı: ekran çakması, parlama, kamera itmesi
 	void PlaySkillMoment(const AActor* Source);
 

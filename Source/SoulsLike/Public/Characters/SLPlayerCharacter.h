@@ -107,6 +107,12 @@ protected:
 	float MoveCancelThreshold = 0.5f;
 
 	void CancelActiveAttack();
+
+public:
+	virtual void OnAttackEvaded(AActor* Attacker) override;
+
+protected:
+	float LastPhantomStepTime = -100.f;
 	
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TObjectPtr<UInputAction> HeavyAttackAction;

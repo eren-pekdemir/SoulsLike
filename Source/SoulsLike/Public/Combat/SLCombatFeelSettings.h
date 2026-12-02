@@ -7,6 +7,7 @@
 #include "SLCombatFeelSettings.generated.h"
 
 class USoundBase;
+class UMaterialInterface;
 class UNiagaraSystem;
 
 /**
@@ -94,7 +95,7 @@ public:
 	// --- Parry anı (oyuncu dahilse) ---
 	// Parry donması bitince bu hızda kısa bir yavaşlama (1 = kapalı)
 	UPROPERTY(Config, EditAnywhere, Category = "Parry", meta = (ClampMin = "0.05", ClampMax = "1"))
-	float ParrySlowMoDilation = 0.3f;
+	float ParrySlowMoDilation = 1.f;   // normal parry'de yavaşlama yok; büyük an gard kırılmasında
 
 	// Yavaşlamanın gerçek süresi (sn)
 	UPROPERTY(Config, EditAnywhere, Category = "Parry", meta = (ClampMin = "0"))
@@ -102,7 +103,7 @@ public:
 
 	// Ekran parlaması: başlangıç opaklığı (0 = kapalı), süresi ve rengi
 	UPROPERTY(Config, EditAnywhere, Category = "Parry", meta = (ClampMin = "0", ClampMax = "1"))
-	float ParryFlashAlpha = 0.12f;
+	float ParryFlashAlpha = 0.04f;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Parry", meta = (ClampMin = "0"))
 	float ParryFlashTime = 0.15f;
@@ -139,6 +140,113 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Focus", meta = (ClampMin = "0"))
 	float FocusPerParry = 25.f;
 
+	// Oyuncu bloklarken her vuruş Focus'tan yer (0'a inerse gard kırılır)
+	UPROPERTY(Config, EditAnywhere, Category = "Focus", meta = (ClampMin = "0"))
+	float BlockFocusCostLight = 8.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Focus", meta = (ClampMin = "0"))
+	float BlockFocusCostHeavy = 18.f;
+
+	// Son harcamadan bu kadar sonra Focus kendiliğinden dolmaya başlar (sn), saniyede bu kadar
+	UPROPERTY(Config, EditAnywhere, Category = "Focus", meta = (ClampMin = "0"))
+	float FocusRegenDelay = 1.5f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Focus", meta = (ClampMin = "0"))
+	float FocusRegenRate = 10.f;
+
+	// --- Parry'nin saldırana etkisi ---
+	// Savuşturulan düşmanın gardından (Sha-Chi) giden miktar; 0'a inerse büyük sendeleme
+	UPROPERTY(Config, EditAnywhere, Category = "Parry", meta = (ClampMin = "0"))
+	float ParryGuardDamage = 35.f;
+
+	// Çarpışma kıvılcımı ve keskin metal sesi (parry anında, çarpma noktasında)
+	UPROPERTY(Config, EditAnywhere, Category = "Parry")
+	TSoftObjectPtr<UNiagaraSystem> ParrySpark;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Parry", meta = (ClampMin = "0"))
+	float ParrySparkScale = 1.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Parry")
+	TSoftObjectPtr<USoundBase> ParrySound;
+
+	// Ses perdesi: 1'den büyük = daha tiz, "çın" hissi
+	UPROPERTY(Config, EditAnywhere, Category = "Parry", meta = (ClampMin = "0.1"))
+	float ParrySoundPitch = 1.25f;
+
+	// --- Atılma (roll yerine) ---
+	UPROPERTY(Config, EditAnywhere, Category = "Dash", meta = (ClampMin = "0"))
+	float DashDistance = 350.f;
+
+	// Yön tuşu yokken geri adım mesafesi
+	UPROPERTY(Config, EditAnywhere, Category = "Dash", meta = (ClampMin = "0"))
+	float BackstepDistance = 220.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Dash", meta = (ClampMin = "0.05"))
+	float DashDuration = 0.18f;
+
+	// Atılmadan sonra kısa toparlanma (bu sürede atılma saldırısı yapılabilir)
+	UPROPERTY(Config, EditAnywhere, Category = "Dash", meta = (ClampMin = "0"))
+	float DashRecovery = 0.08f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Dash", meta = (ClampMin = "0"))
+	float DashInvulnerableTime = 0.22f;
+
+	// Adım montajının oynatma hızı (görüntü; hareket koddan)
+	UPROPERTY(Config, EditAnywhere, Category = "Dash", meta = (ClampMin = "0.1"))
+	float DashMontageRate = 2.f;
+
+	// Hayalet kopyalar: saydam materyal ("Opacity" skaler parametresi olmalı)
+	UPROPERTY(Config, EditAnywhere, Category = "Dash")
+	TSoftObjectPtr<UMaterialInterface> GhostMaterial;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Dash", meta = (ClampMin = "0"))
+	int32 GhostCount = 3;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Dash", meta = (ClampMin = "0.01"))
+	float GhostInterval = 0.05f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Dash", meta = (ClampMin = "0.05"))
+	float GhostLifetime = 0.3f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Dash", meta = (ClampMin = "0", ClampMax = "1"))
+	float GhostOpacity = 0.5f;
+
+	// Hayalette gizlenecek kemiklerin ad önekleri: animasyon almayan kumaş kemikleri (etek, önlük)
+	// varsayılan pozda dümdüz kalıp levha gibi görünür
+	UPROPERTY(Config, EditAnywhere, Category = "Dash")
+	TArray<FString> GhostHiddenBonePrefixes = { TEXT("skirt"), TEXT("front_") };
+
+	// --- Kusursuz kaçış: atılırken kılıç değdiyse saldıranın arkasına geçiş ---
+	UPROPERTY(Config, EditAnywhere, Category = "Perfect Dodge", meta = (ClampMin = "0"))
+	float BehindDistance = 130.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Perfect Dodge", meta = (ClampMin = "0"))
+	float PerfectDodgeFocus = 20.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Perfect Dodge", meta = (ClampMin = "0.05", ClampMax = "1"))
+	float PerfectDodgeSlowMoDilation = 0.35f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Perfect Dodge", meta = (ClampMin = "0"))
+	float PerfectDodgeSlowMoTime = 0.35f;
+
+	// --- Geri itme (cm, kök hareketi) ---
+	UPROPERTY(Config, EditAnywhere, Category = "Pushback", meta = (ClampMin = "0"))
+	float BlockPushLight = 40.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Pushback", meta = (ClampMin = "0"))
+	float BlockPushHeavy = 80.f;
+
+	// Savuşturulan saldıran geri seker
+	UPROPERTY(Config, EditAnywhere, Category = "Pushback", meta = (ClampMin = "0"))
+	float ParryRecoilPush = 70.f;
+
+	// Savuşturan hafifçe geri kayar (çarpışmanın kuvveti)
+	UPROPERTY(Config, EditAnywhere, Category = "Pushback", meta = (ClampMin = "0"))
+	float ParryDefenderPush = 20.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Pushback", meta = (ClampMin = "0.01"))
+	float PushDuration = 0.15f;
+
 	// --- Ekran efektleri (Vefects): yalnızca önemli anlar, oyuncu dahilken ---
 	// Vuruş çakması: parry, gard kırılması, bitirici darbesi
 	UPROPERTY(Config, EditAnywhere, Category = "Screen FX")
@@ -154,7 +262,7 @@ public:
 
 	// --- Kamera görüş alanı itmesi (derece, oyuncunun kamerası) ---
 	UPROPERTY(Config, EditAnywhere, Category = "Camera Kick", meta = (ClampMin = "0"))
-	float ParryFovKick = 5.f;
+	float ParryFovKick = 2.f;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Camera Kick", meta = (ClampMin = "0"))
 	float GuardBreakFovKick = 6.f;

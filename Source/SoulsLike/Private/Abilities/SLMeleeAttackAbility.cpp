@@ -3,6 +3,10 @@
 
 #include "Abilities/SLMeleeAttackAbility.h"
 #include "SLGameplayTags.h"
+#include "Sound/SoundBase.h"
+#include "Kismet/GameplayStatics.h"
+#include "NiagaraSystem.h"
+#include "NiagaraFunctionLibrary.h"
 
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemGlobals.h"
@@ -209,7 +213,15 @@ void USLMeleeAttackAbility::OnWeaponHit(AActor* Target, const FHitResult& Hit)
 	if (TargetASC->HasMatchingGameplayTag(SLGameplayTags::State_Invulnerable) ||
 		TargetASC->HasMatchingGameplayTag(SLGameplayTags::State_Dead))
 	{
-		return;                                
+		// Atılmanın dokunulmazlığına denk geldi: tam zamanında kaçış
+		if (TargetASC->HasMatchingGameplayTag(SLGameplayTags::State_Dodging))
+		{
+			if (ASLCharacterBase* Evader = Cast<ASLCharacterBase>(Target))
+			{
+				Evader->OnAttackEvaded(GetAvatarActorFromActorInfo());
+			}
+		}
+		return;
 	}
 
 	if (!GetActiveSteps().IsValidIndex(ComboIndex)) return;
@@ -254,6 +266,9 @@ void USLMeleeAttackAbility::OnWeaponHit(AActor* Target, const FHitResult& Hit)
 	}
 	if (Result == ESLHitResult::Blocked)
 	{
+		// Savunan geri kayar: saldıran ileri, savunan geri; temas korunur
+		if (TargetChar) TargetChar->ApplyPushback(Avatar->GetActorLocation(),
+			AttackType == ESLAttackType::Heavy ? Feel->BlockPushHeavy : Feel->BlockPushLight);
 		// Hasar yok: kısa donma, sert metal sarsıntısı, kıvılcım
 		const float BlockStop = Step.HitStop * BlockHitStopScale;
 		if (Avatar) Avatar->ApplyHitStop(BlockStop);
@@ -264,6 +279,9 @@ void USLMeleeAttackAbility::OnWeaponHit(AActor* Target, const FHitResult& Hit)
 	}
 	if (Result == ESLHitResult::Parried)
 	{
+		// Savuşturan hafifçe geri kayar (saldıranın geri sekmesi ReceiveParried'de)
+		if (TargetChar) TargetChar->ApplyPushback(Avatar->GetActorLocation(), Feel->ParryDefenderPush);
+		PlayParryFeedback(Hit);
 		// Savuşturuldu: hasar yok, saldıran sendeler (ResolveHit). Anın ağırlığı için uzun donma ve sert sarsıntı.
 		const float ParryStop = Step.HitStop * 2.f;
 		if (Avatar) Avatar->ApplyHitStop(ParryStop);
@@ -272,12 +290,17 @@ void USLMeleeAttackAbility::OnWeaponHit(AActor* Target, const FHitResult& Hit)
 		TargetASC->ExecuteGameplayCue(SLGameplayTags::GameplayCue_Parry, CueParams);
 		if (USLCombatMomentSubsystem* Moments = USLCombatMomentSubsystem::Get(Avatar))
 		{
-			Moments->PlayParryMoment(Avatar, TargetChar, ParryStop, FVector(Hit.ImpactPoint));
+			// Parry gardı bitirdiyse büyük an, değilse kısa ve keskin
+			const bool bBroke = TargetChar && TargetChar->IsPlayerControlled()
+				&& UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Avatar)->HasMatchingGameplayTag(SLGameplayTags::State_Staggered);
+			if (bBroke) Moments->PlayGuardBreakMoment(TargetChar, ParryStop, FVector(Hit.ImpactPoint));
+			else Moments->PlayParryMoment(Avatar, TargetChar, ParryStop, FVector(Hit.ImpactPoint));
 		}
 		return;
 	}
 	if (Result == ESLHitResult::GuardBroken)
 	{
+		if (TargetChar) TargetChar->ApplyPushback(Avatar->GetActorLocation(), Feel->BlockPushHeavy);
 		// Gard kırıldı: hasar yok, ödül sendeleme penceresi. Tam donma ve iki kat sarsıntı.
 		if (Avatar) Avatar->ApplyHitStop(Step.HitStop);
 		if (TargetChar) TargetChar->ApplyHitStop(Step.HitStop);
@@ -601,4 +624,20 @@ void USLMeleeAttackAbility::CloseCancelWindow()
 		ASC->RemoveLooseGameplayTag(SLGameplayTags::State_Window_Cancel);
 	}
 	bCancelWindowOpen = false;
+}
+
+void USLMeleeAttackAbility::PlayParryFeedback(const FHitResult& Hit) const
+{
+	const USLCombatFeelSettings* Feel = GetDefault<USLCombatFeelSettings>();
+	const FVector Location = Hit.ImpactPoint.IsNearlyZero() ? FVector(Hit.Location) : FVector(Hit.ImpactPoint);
+
+	if (UNiagaraSystem* Spark = Feel->ParrySpark.LoadSynchronous())
+	{
+		const FRotator Rotation = Hit.ImpactNormal.IsNearlyZero() ? FRotator::ZeroRotator : Hit.ImpactNormal.Rotation();
+		UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), Spark, Location, Rotation, FVector(Feel->ParrySparkScale));
+	}
+	if (USoundBase* Sound = Feel->ParrySound.LoadSynchronous())
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, Sound, Location, 1.f, Feel->ParrySoundPitch);
+	}
 }

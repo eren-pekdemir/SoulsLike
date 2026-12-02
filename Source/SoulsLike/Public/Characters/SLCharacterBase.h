@@ -56,8 +56,19 @@ public:
 	// Odak ekle (yalnızca oyuncu): vuruş, gard kırma, parry
 	void AddFocus(float Amount);
 
-	// Saldırısı savuşturuldu: sendeler ve savunmasız kalır (StaggerDuration kadar)
-	void ReceiveParried(AActor* Parrier);
+	// Saldırısı savuşturuldu. Gard barı olan (düşman): saldırısı kesilir, kısa geri seker, gardı ParryGuardDamage
+	// kadar düşer; gard biterse büyük sendeleme. Olmayan (oyuncu): sendeler. Gard kırıldıysa true.
+	bool ReceiveParried(AActor* Parrier);
+
+	// Atılırken (dokunulmazken) bir saldırı değdi: tam zamanında kaçıldı. Oyuncu arkaya geçer.
+	virtual void OnAttackEvaded(AActor* Attacker) {}
+
+	// Kök hareketiyle bu noktadan uzağa kısa itme (blok, parry geri sekmesi)
+	void ApplyPushback(const FVector& FromLocation, float Distance);
+
+	// Focus harcandı: kendiliğinden dolma bir süre bekler
+	void MarkFocusSpent();
+	float GetLastFocusSpendTime() const { return LastFocusSpendTime; }
 	
 	void ApplyHitStop(float Duration);
 	
@@ -133,6 +144,11 @@ protected:
 	// Açıksa blok Stamina yerine Guard (denge) harcar: düşmanlar
 	UPROPERTY(EditDefaultsOnly, Category = "Block") bool bUseGuardBar = false;
 
+	// Açıksa blok Focus harcar (oyuncu, Sha-Chi gibi). bUseGuardBar'dan sonra bakılır.
+	UPROPERTY(EditDefaultsOnly, Category = "Block") bool bBlockUsesFocus = false;
+
+	float LastFocusSpendTime = -100.f;
+
 	UPROPERTY(EditDefaultsOnly, Category = "Block") float GuardDamageLight = 15.f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Block") float GuardDamageHeavy = 50.f;
@@ -169,6 +185,9 @@ private:
 	// Blok kaynağını (Guard ya da Stamina) düşürür, kalan değeri döner
 	float SpendBlockResource(ESLAttackType Type);
 	void SendEventToSelf(FGameplayTag EventTag, AActor* EventInstigator);
+
+	// Gard kırıldı: büyük sendeleme penceresi (blokta ya da parry sonrası)
+	void BreakGuard(AActor* Attacker);
 
 	// Gövdeye takılı iskelet mesh parçalarını (kafa vb.) gövdenin pozuna bağlar
 	void LinkMeshParts();

@@ -17,6 +17,20 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Camera/SLCameraRigComponent.h"
+#include "Abilities/SLAttributeSet.h"
+#include "Combat/SLCombatFeelSettings.h"
+#include "Combat/SLCombatMomentSubsystem.h"
+#include "Combat/SLGhostTrailActor.h"
+#include "Abilities/SLDashAbility.h"
+#include "HAL/IConsoleManager.h"
+
+namespace
+{
+	// TEST: özel hamleleri denemek için Focus hep dolu. Video/yayın öncesi varsayılanı 0 yap.
+	TAutoConsoleVariable<int32> CVarInfiniteFocus(
+		TEXT("SL.Debug.InfiniteFocus"), 1,
+		TEXT("1 = oyuncunun Focus'u hep dolu (özel hamle testi)."));
+}
 
 
 // Sets default values
@@ -27,6 +41,9 @@ ASLPlayerCharacter::ASLPlayerCharacter()
 
 	// Savuşturulunca 1 sn kontrolsüz: ceza hissedilsin ama uzun sürmesin
 	StaggerDuration = 1.f;
+
+	// Blok Focus (Sha-Chi) harcar: bitince gard kırılır
+	bBlockUsesFocus = true;
 
 	SpringArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("SpringArm"));
 	SpringArm->TargetArmLength = 300.0f;
@@ -68,6 +85,45 @@ void ASLPlayerCharacter::BeginPlay()
 		});
 }
 
+void ASLPlayerCharacter::OnAttackEvaded(AActor* Attacker)
+{
+	const float Now = GetWorld()->GetTimeSeconds();
+	if (!Attacker || IsDead() || Now - LastPhantomStepTime < 0.5f) return;   // bir atılmada bir kez
+	LastPhantomStepTime = Now;
+
+	const USLCombatFeelSettings* Feel = GetDefault<USLCombatFeelSettings>();
+
+	// Saldıranın arkası, ona bakarak
+	FVector Behind = Attacker->GetActorLocation() - Attacker->GetActorForwardVector().GetSafeNormal2D() * Feel->BehindDistance;
+	Behind.Z = GetActorLocation().Z;
+	const FRotator Face(0.f, (Attacker->GetActorLocation() - Behind).Rotation().Yaw, 0.f);
+
+	// Eski yerde bir hayalet kalsın
+	ASLGhostTrailActor::SpawnFrom(this);
+
+	// Atılmayı bitir: kök hareketi dursun, hemen saldırılabilsin (atılma saldırısı değil normal saldırı)
+	GetCharacterMovement()->RemoveRootMotionSource(USLDashAbility::RootMotionName);
+	UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
+	for (const FGameplayAbilitySpec& Spec : ASC->GetActivatableAbilities())
+	{
+		if (Spec.IsActive() && Spec.Ability && Spec.Ability->IsA<USLDodgeAbility>())
+		{
+			ASC->CancelAbilityHandle(Spec.Handle);
+		}
+	}
+	LastDodgeEndTime = -100.f;
+
+	if (!TeleportTo(Behind, Face, /*bIsATest*/ false, /*bNoCheck*/ false)) return;   // arkası duvar: geçme
+	GetCharacterMovement()->StopMovementImmediately();
+	if (AController* PC = GetController()) PC->SetControlRotation(Face);
+
+	AddFocus(Feel->PerfectDodgeFocus);
+	if (USLCombatMomentSubsystem* Moments = USLCombatMomentSubsystem::Get(this))
+	{
+		Moments->PlayPerfectDodgeMoment(this);
+	}
+}
+
 void ASLPlayerCharacter::CancelActiveAttack()
 {
 	UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
@@ -93,6 +149,20 @@ bool ASLPlayerCharacter::IsInDashAttackWindow() const
 void ASLPlayerCharacter::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+
+	// Focus kendiliğinden dolar (son harcamadan bir süre sonra)
+	const USLCombatFeelSettings* Feel = GetDefault<USLCombatFeelSettings>();
+	if (GetWorld()->GetTimeSeconds() - GetLastFocusSpendTime() >= Feel->FocusRegenDelay)
+	{
+		AddFocus(Feel->FocusRegenRate * DeltaTime);
+	}
+
+	if (CVarInfiniteFocus.GetValueOnGameThread() > 0)
+	{
+		UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
+		ASC->SetNumericAttributeBase(USLAttributeSet::GetFocusAttribute(),
+			ASC->GetNumericAttribute(USLAttributeSet::GetMaxFocusAttribute()));
+	}
 	
 	if (BufferedAbility)
 	{

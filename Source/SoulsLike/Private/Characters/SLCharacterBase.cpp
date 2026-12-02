@@ -12,6 +12,8 @@
 #include "Components/StaticMeshComponent.h"
 #include "GameplayEffect.h"
 #include "SLGameplayTags.h"
+#include "GameFramework/RootMotionSource.h"
+#include "Combat/SLCombatFeelSettings.h"
 #include "Combat/SLCombatComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -115,13 +117,7 @@ ESLHitResult ASLCharacterBase::ResolveHit(AActor* Attacker, ESLAttackType Type)
 	const float Remaining = SpendBlockResource(Type);
 	if (Remaining <= 0.f)
 	{
-		// Gard kırıldı: sendeleme. Denge hemen dolar, sendeleme süresi zaten koruma sağlar.
-		if (bUseGuardBar)
-		{
-			AbilitySystem->SetNumericAttributeBase(USLAttributeSet::GetGuardAttribute(), Attributes->GetMaxGuard());
-		}
-		BeginStaggerWindow();
-		SendEventToSelf(SLGameplayTags::Event_Stagger, Attacker);
+		BreakGuard(Attacker);
 		return ESLHitResult::GuardBroken;
 	}
 
@@ -129,12 +125,72 @@ ESLHitResult ASLCharacterBase::ResolveHit(AActor* Attacker, ESLAttackType Type)
 	return ESLHitResult::Blocked;
 }
 
-void ASLCharacterBase::ReceiveParried(AActor* Parrier)
+bool ASLCharacterBase::ReceiveParried(AActor* Parrier)
 {
-	if (IsDead()) return;
+	if (IsDead()) return false;
 
+	const USLCombatFeelSettings* Feel = GetDefault<USLCombatFeelSettings>();
+	if (Parrier) ApplyPushback(Parrier->GetActorLocation(), Feel->ParryRecoilPush);
+
+	// Oyuncu savuşturuldu: kısa sendeleme (kendi StaggerDuration'ı)
+	if (!bUseGuardBar)
+	{
+		BeginStaggerWindow();
+		SendEventToSelf(SLGameplayTags::Event_Stagger, Parrier);
+		return false;
+	}
+
+	// Düşman: saldırısı kesilir, gardı (Sha-Chi) erir
+	const FGameplayTagContainer AttackTags(SLGameplayTags::Ability_Attack);
+	AbilitySystem->CancelAbilities(&AttackTags);
+	AbilitySystem->ApplyModToAttribute(USLAttributeSet::GetGuardAttribute(), EGameplayModOp::Additive, -Feel->ParryGuardDamage);
+	LastGuardHitTime = GetWorld()->GetTimeSeconds();
+
+	if (Attributes->GetGuard() <= 0.f)
+	{
+		BreakGuard(Parrier);
+		return true;
+	}
+
+	// Kısa geri sekme: vurulma tepkisi (yönü savuşturana göre)
+	SendEventToSelf(SLGameplayTags::Event_HitReact, Parrier);
+	return false;
+}
+
+void ASLCharacterBase::MarkFocusSpent()
+{
+	LastFocusSpendTime = GetWorld()->GetTimeSeconds();
+}
+
+void ASLCharacterBase::BreakGuard(AActor* Attacker)
+{
+	// Denge hemen dolar, sendeleme süresi zaten koruma sağlar
+	if (bUseGuardBar)
+	{
+		AbilitySystem->SetNumericAttributeBase(USLAttributeSet::GetGuardAttribute(), Attributes->GetMaxGuard());
+	}
 	BeginStaggerWindow();
-	SendEventToSelf(SLGameplayTags::Event_Stagger, Parrier);
+	SendEventToSelf(SLGameplayTags::Event_Stagger, Attacker);
+}
+
+void ASLCharacterBase::ApplyPushback(const FVector& FromLocation, float Distance)
+{
+	if (Distance <= 0.f || IsDead()) return;
+
+	FVector Dir = GetActorLocation() - FromLocation;
+	Dir.Z = 0.f;
+	if (!Dir.Normalize()) Dir = -GetActorForwardVector();
+
+	const float Duration = GetDefault<USLCombatFeelSettings>()->PushDuration;
+	TSharedPtr<FRootMotionSource_ConstantForce> Push = MakeShared<FRootMotionSource_ConstantForce>();
+	Push->InstanceName = TEXT("SLPushback");
+	Push->AccumulateMode = ERootMotionAccumulateMode::Additive;   // saldırı montajının kök hareketiyle toplanır
+	Push->Priority = 5;
+	Push->Force = Dir * (Distance / Duration);
+	Push->Duration = Duration;
+	Push->FinishVelocityParams.Mode = ERootMotionFinishVelocityMode::SetVelocity;
+	Push->FinishVelocityParams.SetVelocity = FVector::ZeroVector;
+	GetCharacterMovement()->ApplyRootMotionSource(Push);
 }
 
 void ASLCharacterBase::BeginStaggerWindow()
@@ -159,10 +215,16 @@ float ASLCharacterBase::SpendBlockResource(ESLAttackType Type)
 		const float GuardDamage = bHeavy ? GuardDamageHeavy : GuardDamageLight;
 		AbilitySystem->ApplyModToAttribute(USLAttributeSet::GetGuardAttribute(), EGameplayModOp::Additive, -GuardDamage);
 		LastGuardHitTime = GetWorld()->GetTimeSeconds();   // vurulduğu sürece denge dolmasın
-
-		GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Cyan,
-			FString::Printf(TEXT("%s Guard %.0f"), *GetName(), Attributes->GetGuard()));
 		return Attributes->GetGuard();
+	}
+
+	if (bBlockUsesFocus)
+	{
+		const USLCombatFeelSettings* Feel = GetDefault<USLCombatFeelSettings>();
+		const float Cost = bHeavy ? Feel->BlockFocusCostHeavy : Feel->BlockFocusCostLight;
+		AbilitySystem->ApplyModToAttribute(USLAttributeSet::GetFocusAttribute(), EGameplayModOp::Additive, -Cost);
+		MarkFocusSpent();
+		return Attributes->GetFocus();
 	}
 
 	const float Cost = bHeavy ? BlockCostHeavy : BlockCostLight;

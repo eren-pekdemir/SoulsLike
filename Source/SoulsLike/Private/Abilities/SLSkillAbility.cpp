@@ -9,6 +9,7 @@
 #include "Combat/SLCombatComponent.h"
 #include "Combat/SLCombatMomentSubsystem.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/World.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
 #include "SLGameplayTags.h"
@@ -35,6 +36,7 @@ void USLSkillAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
 
 	const float Focus = ASC->GetNumericAttribute(USLAttributeSet::GetFocusAttribute());
 	ASC->SetNumericAttributeBase(USLAttributeSet::GetFocusAttribute(), FMath::Max(Focus - FocusCost, 0.f));
+	if (ASLCharacterBase* Character = Cast<ASLCharacterBase>(Avatar)) Character->MarkFocusSpent();
 
 	ASC->AddLooseGameplayTag(SLGameplayTags::State_Invulnerable);
 	bInvulnerable = true;
