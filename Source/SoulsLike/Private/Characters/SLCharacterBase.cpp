@@ -396,4 +396,25 @@ void ASLCharacterBase::LinkMeshParts()
 			Part->SetLeaderPoseComponent(GetMesh());
 		}
 	}
+	HidePrefixedBones();
+}
+
+void ASLCharacterBase::HidePrefixedBones()
+{
+	if (HiddenBonePrefixes.IsEmpty() || !GetMesh()) return;
+
+	USkeletalMeshComponent* Body = GetMesh();
+	for (int32 i = 0; i < Body->GetNumBones(); ++i)
+	{
+		const FName Bone = Body->GetBoneName(i);
+		const FString Name = Bone.ToString();
+		for (const FString& Prefix : HiddenBonePrefixes)
+		{
+			if (!Prefix.IsEmpty() && Name.StartsWith(Prefix, ESearchCase::IgnoreCase))
+			{
+				Body->HideBoneByName(Bone, EPhysBodyOp::PBO_None);
+				break;
+			}
+		}
+	}
 }

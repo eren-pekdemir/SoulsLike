@@ -423,8 +423,17 @@ void USLMeleeAttackAbility::ApplyWarp(bool bDebug) const
 			GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Orange,
 				FString::Printf(TEXT("Miknatis: hedef yok (menzil %.0f, aci %.0f)"), MagnetRange, MagnetMaxAngle));
 		}
-		// Hedef yok: montajdaki warp penceresi boşa düşer, saldırı kendi kök hareketiyle oynar
+		// Hedef yok: montajdaki warp penceresi boşa düşer, saldırı kendi kök hareketiyle oynar.
+		// Oyuncu yön tuşuna basıyorsa vuruş o yöne döner (anında; kök hareketi ileri itmeye devam eder)
 		Warping->RemoveWarpTarget(WarpTargetName);
+		if (Avatar->IsPlayerControlled())
+		{
+			const FVector InputDir = Avatar->GetLastMovementInputVector().GetSafeNormal2D();
+			if (!InputDir.IsNearlyZero())
+			{
+				Avatar->SetActorRotation(InputDir.Rotation());
+			}
+		}
 		return;
 	}
 

@@ -44,6 +44,7 @@ ASLPlayerCharacter::ASLPlayerCharacter()
 
 	// Blok Focus (Sha-Chi) harcar: bitince gard kırılır
 	bBlockUsesFocus = true;
+	HiddenBonePrefixes = { TEXT("weapon_") };   // Guard modelinin belindeki kınlı kılıç; elde katana var
 
 	SpringArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("SpringArm"));
 	SpringArm->TargetArmLength = 300.0f;
@@ -322,24 +323,28 @@ void ASLPlayerCharacter::TryActivateOrBuffer(TSubclassOf<UGameplayAbility> Abili
 
 AActor* ASLPlayerCharacter::FindMeleeTarget(float Range, float MaxAngleDegrees) const
 {
-	// Kilitliyse niyet belli: kilitli hedef (menzilin biraz dışında da olsa)
+	// Yön tuşu basılıysa vuruş o yöne gider (kilitliyken bile başka yöne saldırılabilir)
+	const FVector InputDir = GetLastMovementInputVector().GetSafeNormal2D();
+	const float MinDot = FMath::Cos(FMath::DegreesToRadians(MaxAngleDegrees));
+
+	// Kilitliyse ve yön tuşu başka yeri göstermiyorsa: kilitli hedef (menzilin biraz dışında da olsa)
 	if (const ASLCharacterBase* Locked = Cast<ASLCharacterBase>(LockComponent->GetTarget()))
 	{
-		if (!Locked->IsDead() && FVector::Dist2D(Locked->GetActorLocation(), GetActorLocation()) <= Range * 1.5f)
+		const FVector ToLocked = (Locked->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+		const bool bInputAgrees = InputDir.IsNearlyZero() || FVector::DotProduct(InputDir, ToLocked) >= MinDot;
+		if (!Locked->IsDead() && bInputAgrees
+			&& FVector::Dist2D(Locked->GetActorLocation(), GetActorLocation()) <= Range * 1.5f)
 		{
 			return const_cast<ASLCharacterBase*>(Locked);
 		}
 	}
 
-	// Kilit yoksa: oyuncunun hareket yönü, yön tuşuna basmıyorsa kameranın baktığı yön.
+	// Oyuncunun hareket yönü, yön tuşuna basmıyorsa kameranın baktığı yön.
 	// (Karakterin kendi yönü kullanılırsa, yandaki düşmana dönmek için önce yürümek gerekir.)
-	FVector Desired = GetLastMovementInputVector().GetSafeNormal2D();
-	if (Desired.IsNearlyZero())
-	{
-		Desired = FRotator(0.f, GetControlRotation().Yaw, 0.f).Vector();
-	}
+	const FVector Desired = InputDir.IsNearlyZero()
+		? FRotator(0.f, GetControlRotation().Yaw, 0.f).Vector()
+		: InputDir;
 
-	const float MinDot = FMath::Cos(FMath::DegreesToRadians(MaxAngleDegrees));
 	AActor* Best = nullptr;
 	float BestScore = -TNumericLimits<float>::Max();
 	for (TActorIterator<ASLEnemyCharacter> It(GetWorld()); It; ++It)

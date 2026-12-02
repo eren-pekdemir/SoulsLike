@@ -106,6 +106,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Health", meta = (ClampMin = "1"))
 	float StartingHealth = 100.f;
 
+	// Gizlenecek kemik önekleri (ör. "weapon_": modelin kendi kınlı kılıcı). Gövde ve takılı parçalarda uygulanır.
+	UPROPERTY(EditDefaultsOnly, Category = "Mesh")
+	TArray<FString> HiddenBonePrefixes;
+
 	UPROPERTY(EditDefaultsOnly, Category = "Abilities")
 	TArray<TSubclassOf<UGameplayAbility>> StartupAbilities;
 	
@@ -191,6 +195,9 @@ private:
 
 	// Gövdeye takılı iskelet mesh parçalarını (kafa vb.) gövdenin pozuna bağlar
 	void LinkMeshParts();
+
+	// HiddenBonePrefixes ile eşleşen kemikleri gövdede gizler
+	void HidePrefixedBones();
 
 	// Ölüm montajı bitmeye başladı: son pozda kal
 	void OnDeathMontageBlendingOut(UAnimMontage* Montage, bool bInterrupted);

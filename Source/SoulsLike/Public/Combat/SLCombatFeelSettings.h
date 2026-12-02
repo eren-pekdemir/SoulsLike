@@ -211,10 +211,10 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Dash", meta = (ClampMin = "0", ClampMax = "1"))
 	float GhostOpacity = 0.5f;
 
-	// Hayalette gizlenecek kemiklerin ad önekleri: animasyon almayan kumaş kemikleri (etek, önlük)
-	// varsayılan pozda dümdüz kalıp levha gibi görünür
+	// Hayalette gizlenecek kemiklerin ad önekleri: animasyon almayan kemikler (etek, önlük, beldeki kın)
+	// varsayılan pozda dümdüz kalıp levha ya da çubuk gibi görünür
 	UPROPERTY(Config, EditAnywhere, Category = "Dash")
-	TArray<FString> GhostHiddenBonePrefixes = { TEXT("skirt"), TEXT("front_") };
+	TArray<FString> GhostHiddenBonePrefixes = { TEXT("skirt"), TEXT("front_"), TEXT("weapon_") };
 
 	// --- Kusursuz kaçış: atılırken kılıç değdiyse saldıranın arkasına geçiş ---
 	UPROPERTY(Config, EditAnywhere, Category = "Perfect Dodge", meta = (ClampMin = "0"))
