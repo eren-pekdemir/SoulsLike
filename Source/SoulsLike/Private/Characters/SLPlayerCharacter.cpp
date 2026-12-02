@@ -1,9 +1,10 @@
-// Fill out your copyright notice in the Description page of Project Settings.
+﻿// Fill out your copyright notice in the Description page of Project Settings.
 
 
 #include "Public/Characters/SLPlayerCharacter.h"
 #include "SLGameplayTags.h"
 #include "Abilities/SLMeleeAttackAbility.h"
+#include "Abilities/SLSkillAbility.h"
 
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
@@ -146,10 +147,34 @@ bool ASLPlayerCharacter::IsInDashAttackWindow() const
 	return bDodging || GetWorld()->GetTimeSeconds() - LastDodgeEndTime <= DashAttackWindow;
 }
 
+void ASLPlayerCharacter::BeginAttackSteer(float Speed, float MaxRate)
+{
+	bAttackSteer = Speed > 0.f;
+	AttackSteerSpeed = Speed;
+	AttackSteerMaxRate = MaxRate;
+}
+
+void ASLPlayerCharacter::TickAttackSteer(float DeltaTime)
+{
+	if (!bAttackSteer) return;
+
+	const FVector InputDir = GetLastMovementInputVector().GetSafeNormal2D();
+	if (InputDir.IsNearlyZero()) return;
+
+	// Yumuşak yaklaşma (başta hızlı, yerine otururken yavaş), saniyede en fazla AttackSteerMaxRate derece
+	FRotator Rotation = GetActorRotation();
+	const float Remaining = FMath::FindDeltaAngleDegrees(Rotation.Yaw, InputDir.Rotation().Yaw);
+	const float Eased = Remaining * FMath::Clamp(DeltaTime * AttackSteerSpeed, 0.f, 1.f);
+	const float MaxStep = AttackSteerMaxRate * DeltaTime;
+	Rotation.Yaw += FMath::Clamp(Eased, -MaxStep, MaxStep);
+	SetActorRotation(Rotation);
+}
+
 // Called every frame
 void ASLPlayerCharacter::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	TickAttackSteer(DeltaTime);
 
 	// Focus kendiliğinden dolar (son harcamadan bir süre sonra)
 	const USLCombatFeelSettings* Feel = GetDefault<USLCombatFeelSettings>();
@@ -167,7 +192,7 @@ void ASLPlayerCharacter::Tick(float DeltaTime)
 	
 	if (BufferedAbility)
 	{
-		if (GetWorld()->GetTimeSeconds() - BufferedTime > InputBufferDuration)
+		if (GetWorld()->GetTimeSeconds() - BufferedTime > BufferedDuration)
 		{
 			BufferedAbility = nullptr;                         
 		}
@@ -208,10 +233,7 @@ void ASLPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 		EIC->BindAction(LookAction, ETriggerEvent::Triggered, this, &ASLPlayerCharacter::Look);
 		EIC->BindAction(LockOnAction, ETriggerEvent::Started, this, &ASLPlayerCharacter::LockOn);
 		EIC->BindAction(LightAttackAction, ETriggerEvent::Started, this, &ASLPlayerCharacter::LightAttack);
-		EIC->BindAction(HeavyAttackAction, ETriggerEvent::Started, this, &ASLPlayerCharacter::HeavyAttack);
 		EIC->BindAction(DodgeAction, ETriggerEvent::Started, this, &ASLPlayerCharacter::Dodge);
-		if (SkillAction1) EIC->BindAction(SkillAction1, ETriggerEvent::Started, this, &ASLPlayerCharacter::Skill1);
-		if (SkillAction2) EIC->BindAction(SkillAction2, ETriggerEvent::Started, this, &ASLPlayerCharacter::Skill2);
 		EIC->BindAction(BlockAction, ETriggerEvent::Started, this, &ASLPlayerCharacter::BlockStarted);
 		EIC->BindAction(BlockAction, ETriggerEvent::Completed, this, &ASLPlayerCharacter::BlockReleased);
 	}
@@ -258,28 +280,56 @@ void ASLPlayerCharacter::LockOn(const FInputActionValue& Value)
 
 void ASLPlayerCharacter::LightAttack(const FInputActionValue& Value)
 {
+	// Zincirin son vuruşundan sonraki tık: kapanış hamlesi (özel hamle ya da ağır vuruş)
+	if (const TSubclassOf<UGameplayAbility> Closer = PickChainCloser())
+	{
+		TryActivateOrBuffer(Closer, ChainCloserBufferDuration);
+		return;
+	}
+
 	UAbilitySystemBlueprintLibrary::SendGameplayEventToActor(
 		this, SLGameplayTags::Event_Input_LightAttack, FGameplayEventData());
 
-	TryActivateOrBuffer(IsInDashAttackWindow() ? DashAttackAbility : LightAttackAbility);
+	// Kapanış vuruşu sürerken basılan tık yeni zinciri başlatır: kılıç çekilene kadar beklesin, kaybolmasın
+	// (Hafif zincir sürerken değil: orada tık zinciri ilerletir, tampona gerek yok)
+	const UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
+	bool bLightActive = false;
+	for (const FGameplayAbilitySpec& Spec : ASC->GetActivatableAbilities())
+	{
+		bLightActive |= Spec.IsActive() && Spec.Ability && Spec.Ability->GetClass()->IsChildOf(LightAttackAbility);
+	}
+	const bool bClosing = !bLightActive && ASC->HasMatchingGameplayTag(SLGameplayTags::State_Attacking);
+	TryActivateOrBuffer(IsInDashAttackWindow() ? DashAttackAbility : LightAttackAbility,
+		bClosing ? ChainCloserBufferDuration : -1.f);
 }
 
-void ASLPlayerCharacter::HeavyAttack(const FInputActionValue& Value)
+TSubclassOf<UGameplayAbility> ASLPlayerCharacter::PickChainCloser()
 {
-	UAbilitySystemBlueprintLibrary::SendGameplayEventToActor(
-		this, SLGameplayTags::Event_Input_HeavyAttack, FGameplayEventData());
+	if (!LightAttackAbility) return nullptr;
 
-	TryActivateOrBuffer(HeavyAttackAbility);
-}
+	const UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
+	for (const FGameplayAbilitySpec& Spec : ASC->GetActivatableAbilities())
+	{
+		if (!Spec.IsActive() || !Spec.Ability || !Spec.Ability->GetClass()->IsChildOf(LightAttackAbility)) continue;
+		const USLMeleeAttackAbility* Light = Cast<USLMeleeAttackAbility>(Spec.GetPrimaryInstance());
+		if (!Light || !Light->IsOnLastStep()) return nullptr;
 
-void ASLPlayerCharacter::Skill1(const FInputActionValue& Value)
-{
-	if (SkillAbility1) TryActivateOrBuffer(SkillAbility1);
-}
-
-void ASLPlayerCharacter::Skill2(const FInputActionValue& Value)
-{
-	if (SkillAbility2) TryActivateOrBuffer(SkillAbility2);
+		// Focus yetiyorsa sıradaki özel hamle, yetmiyorsa ağır vuruş
+		if (!ComboSkills.IsEmpty())
+		{
+			const int32 Index = NextComboSkill % ComboSkills.Num();
+			const TSubclassOf<UGameplayAbility> Skill = ComboSkills[Index];
+			const USLSkillAbility* SkillCDO = Skill ? Skill->GetDefaultObject<USLSkillAbility>() : nullptr;
+			const float Focus = ASC->GetNumericAttribute(USLAttributeSet::GetFocusAttribute());
+			if (SkillCDO && Focus >= SkillCDO->GetFocusCost())
+			{
+				NextComboSkill = Index + 1;
+				return Skill;
+			}
+		}
+		return HeavyAttackAbility;
+	}
+	return nullptr;
 }
 
 void ASLPlayerCharacter::Dodge(const FInputActionValue& Value)
@@ -309,41 +359,38 @@ void ASLPlayerCharacter::HandleLockOnChanged(AActor* NewTarget)
 	GetCharacterMovement()->bUseControllerDesiredRotation = bLocked;
 }
 
-void ASLPlayerCharacter::TryActivateOrBuffer(TSubclassOf<UGameplayAbility> Ability)
+void ASLPlayerCharacter::TryActivateOrBuffer(TSubclassOf<UGameplayAbility> Ability, float BufferDuration)
 {
 	if (GetAbilitySystemComponent()->TryActivateAbilityByClass(Ability))
 	{
 		BufferedAbility = nullptr;
 		return;
 	}
-	
+
 	BufferedAbility = Ability;
 	BufferedTime = GetWorld()->GetTimeSeconds();
+	BufferedDuration = BufferDuration >= 0.f ? BufferDuration : InputBufferDuration;
 }
 
 AActor* ASLPlayerCharacter::FindMeleeTarget(float Range, float MaxAngleDegrees) const
 {
-	// Yön tuşu basılıysa vuruş o yöne gider (kilitliyken bile başka yöne saldırılabilir)
-	const FVector InputDir = GetLastMovementInputVector().GetSafeNormal2D();
-	const float MinDot = FMath::Cos(FMath::DegreesToRadians(MaxAngleDegrees));
-
-	// Kilitliyse ve yön tuşu başka yeri göstermiyorsa: kilitli hedef (menzilin biraz dışında da olsa)
+	// Kilitliyse niyet belli: kilitli hedef (menzilin biraz dışında da olsa).
+	// Kilitliyken yön tuşu yana kaymak içindir, vuruşu başka yöne çevirmez (yoksa vuruşlar sağa sola savrulur).
 	if (const ASLCharacterBase* Locked = Cast<ASLCharacterBase>(LockComponent->GetTarget()))
 	{
-		const FVector ToLocked = (Locked->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
-		const bool bInputAgrees = InputDir.IsNearlyZero() || FVector::DotProduct(InputDir, ToLocked) >= MinDot;
-		if (!Locked->IsDead() && bInputAgrees
-			&& FVector::Dist2D(Locked->GetActorLocation(), GetActorLocation()) <= Range * 1.5f)
+		if (!Locked->IsDead() && FVector::Dist2D(Locked->GetActorLocation(), GetActorLocation()) <= Range * 1.5f)
 		{
 			return const_cast<ASLCharacterBase*>(Locked);
 		}
 	}
 
-	// Oyuncunun hareket yönü, yön tuşuna basmıyorsa kameranın baktığı yön.
+	// Kilit yoksa: oyuncunun hareket yönü, yön tuşuna basmıyorsa kameranın baktığı yön.
 	// (Karakterin kendi yönü kullanılırsa, yandaki düşmana dönmek için önce yürümek gerekir.)
+	const FVector InputDir = GetLastMovementInputVector().GetSafeNormal2D();
 	const FVector Desired = InputDir.IsNearlyZero()
 		? FRotator(0.f, GetControlRotation().Yaw, 0.f).Vector()
 		: InputDir;
+	const float MinDot = FMath::Cos(FMath::DegreesToRadians(MaxAngleDegrees));
 
 	AActor* Best = nullptr;
 	float BestScore = -TNumericLimits<float>::Max();

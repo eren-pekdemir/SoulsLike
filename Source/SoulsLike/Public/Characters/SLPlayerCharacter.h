@@ -26,6 +26,11 @@ public:
 
 	virtual AActor* FindMeleeTarget(float Range, float MaxAngleDegrees) const override;
 
+	// Saldırı sırasında yön tuşuna doğru yumuşak dönüş. Karakterin Tick'inde yapılır: kamera kolu
+	// karakterden sonra hesaplandığı için kamera titremez (zamanlayıcı kameradan sonra çalışır, tık tık yapar).
+	void BeginAttackSteer(float Speed, float MaxRate);
+	void EndAttackSteer() { bAttackSteer = false; }
+
 protected:
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
@@ -38,6 +43,11 @@ public:
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
 	
 private:
+	bool bAttackSteer = false;
+	float AttackSteerSpeed = 6.f;
+	float AttackSteerMaxRate = 540.f;
+	void TickAttackSteer(float DeltaTime);
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category =  "Camera", meta = (AllowPrivateAccess = true))
 	TObjectPtr<UCameraComponent> Camera;
 	
@@ -51,13 +61,19 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Camera")
 	TObjectPtr<class USLCameraRigComponent> CameraRig;
 	
-	void TryActivateOrBuffer(TSubclassOf<UGameplayAbility> Ability);
+	// BufferDuration < 0: InputBufferDuration
+	void TryActivateOrBuffer(TSubclassOf<UGameplayAbility> Ability, float BufferDuration = -1.f);
 
 	UPROPERTY() TSubclassOf<UGameplayAbility> BufferedAbility;
 	float BufferedTime = 0.f;
+	float BufferedDuration = 0.f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	float InputBufferDuration = 0.3f;
+
+	// Zincir kapanışı kılıç inene kadar bekleyebilir (sn): son vuruşun başında tıklansa da kaybolmasın
+	UPROPERTY(EditDefaultsOnly, Category = "Input", meta = (ClampMin = "0"))
+	float ChainCloserBufferDuration = 0.8f;
 	
 protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
@@ -75,21 +91,16 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Attack")
 	TSubclassOf<UGameplayAbility> LightAttackAbility;
 
-	// Özel hamleler (Focus harcar)
-	UPROPERTY(EditDefaultsOnly, Category = "Input")
-	TObjectPtr<UInputAction> SkillAction1;
-
-	UPROPERTY(EditDefaultsOnly, Category = "Input")
-	TObjectPtr<UInputAction> SkillAction2;
-
+	// Zincir kapanışı: hafif zincirin son vuruşundan sonra bir tık daha = kapanış hamlesi.
+	// Focus yetiyorsa bu listedeki özel hamlelerden sıradaki (sırayla döner), yetmiyorsa ağır vuruş
+	// (HeavyAttackAbility). Kapanışın kılıcı çekilince sonraki tık yeni zinciri hemen başlatır.
 	UPROPERTY(EditDefaultsOnly, Category = "Skill")
-	TSubclassOf<UGameplayAbility> SkillAbility1;
+	TArray<TSubclassOf<UGameplayAbility>> ComboSkills;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Skill")
-	TSubclassOf<UGameplayAbility> SkillAbility2;
+	int32 NextComboSkill = 0;
 
-	void Skill1(const FInputActionValue& Value);
-	void Skill2(const FInputActionValue& Value);
+	// Hafif zincir son vuruşundaysa kapanış hamlesi (özel hamle ya da ağır), değilse boş
+	TSubclassOf<UGameplayAbility> PickChainCloser();
 
 	// Kaçış sırasında ya da hemen ardından hafif saldırı: atılma saldırısı (yetenekte "Can Interrupt Dodge" açık olmalı)
 	UPROPERTY(EditDefaultsOnly, Category = "Attack")
@@ -114,9 +125,7 @@ public:
 protected:
 	float LastPhantomStepTime = -100.f;
 	
-	UPROPERTY(EditDefaultsOnly, Category = "Input")
-	TObjectPtr<UInputAction> HeavyAttackAction;
-	
+	// Ayrı tuşu yok: hafif zincirin kapanış vuruşu (Focus yetmediğinde)
 	UPROPERTY(EditDefaultsOnly, Category = "Attack")
 	TSubclassOf<UGameplayAbility> HeavyAttackAbility;
 
@@ -136,7 +145,6 @@ protected:
 	void Look(const FInputActionValue& Value);
 	void LockOn(const FInputActionValue& Value);
 	void LightAttack(const FInputActionValue& Value);
-	void HeavyAttack(const FInputActionValue& Value);
 	void Dodge(const FInputActionValue& Value);
 	void BlockStarted(const FInputActionValue& Value);
 	void BlockReleased(const FInputActionValue& Value);

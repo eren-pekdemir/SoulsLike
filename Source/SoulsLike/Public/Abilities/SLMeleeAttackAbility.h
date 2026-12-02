@@ -78,6 +78,9 @@ public:
 	// Bu saldırı isabet edince sahibine Focus kazandırır mı (özel hamleler kazandırmaz)
 	virtual bool GrantsFocus() const { return true; }
 
+	// İptal penceresi ilk kesikten sonra mı açılsın (tempo), yoksa adımın son kesiğinden sonra mı (özel hamleler)
+	virtual bool OpensCancelWindowEarly() const { return true; }
+
 	// Yön tuşu saldırıyı bırakabilir mi: kılıç vurmuş, sonraki tık beklenmiyor ve tıklamaya kısa bir süre tanınmış
 	bool CanMoveCancel() const;
 
@@ -90,6 +93,9 @@ public:
 
 	// Şu an oynayan kombo adımı (0'dan)
 	int32 GetComboIndex() const { return ComboIndex; }
+
+	// Zincirin son adımı oynuyor (bir tık daha zinciri ilerletemez)
+	bool IsOnLastStep() const { return ComboIndex + 1 >= GetActiveSteps().Num(); }
 
 	// Açılış vuruşunun hazırlığı (sn): zincirlerin ilk adımlarının en kısası, ilk WeaponTrace'e kadar. Yoksa -1.
 	// Kombo adımları önceki vuruşun devamı olduğundan kısa olabilir; adalet kuralı açılışa bakar.
@@ -129,6 +135,16 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Attack|Magnetism", meta = (ClampMin = "0", ClampMax = "180"))
 	float MagnetMaxAngle = 90.f;
 
+	// Hedef ve kilit yokken oyuncu vuruş sırasında yön tuşunun gösterdiği yöne yumuşakça döner.
+	// Büyüdükçe daha çabuk döner (yumuşak yaklaşma hızı; 6 ≈ yarım saniyede yerine oturur).
+	// Kılıç vurup çekilene kadar sürer; kombo boyunca yön değiştirilebilir.
+	UPROPERTY(EditDefaultsOnly, Category = "Attack|Magnetism", meta = (ClampMin = "0"))
+	float InputTurnSpeed = 6.f;
+
+	// Saniyede en fazla bu kadar döner (derece): ters yöne basınca bile savrulmasın
+	UPROPERTY(EditDefaultsOnly, Category = "Attack|Magnetism", meta = (ClampMin = "0"))
+	float InputTurnMaxRate = 540.f;
+
 private:
 	// Her adım başlarken hedefe göre warp noktasını günceller (hedef yoksa siler)
 	void UpdateWarpTarget(const FSLAttackStep& Step);
@@ -142,6 +158,10 @@ private:
 	TWeakObjectPtr<AActor> WarpTarget;
 	float WarpStopDistance = 110.f;
 	FTimerHandle TrackTimer;
+
+	// Hedef ve kilit yokken: vuruş boyunca yön tuşuna doğru yumuşakça dön (dönüşü oyuncu karakteri yapar)
+	void BeginInputSteer();
+	void StopInputSteer();
 
 	UPROPERTY(EditDefaultsOnly, Category = "Attack")
 	FGameplayTag ComboInputTag;
@@ -173,6 +193,11 @@ private:
 
 	void OpenCancelWindow();
 	void CloseCancelWindow();
+
+	// Adımdaki kesik (WeaponTrace) sayısı ve biten kesikler: çok vuruşlu hamlede pencere son kesikte açılır
+	static int32 CountWeaponTraces(const UAnimMontage* Montage);
+	int32 TracesInStep = 0;
+	int32 TracesEnded = 0;
 	bool bCancelWindowOpen = false;
 	float CancelWindowOpenTime = 0.f;
 

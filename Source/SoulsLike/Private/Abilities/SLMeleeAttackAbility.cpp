@@ -16,9 +16,11 @@
 #include "Abilities/SLFinisherAbility.h"
 #include "Abilities/SLDodgeAbility.h"
 #include "Characters/SLCharacterBase.h"
+#include "Characters/SLPlayerCharacter.h"
 #include "Combat/SLCombatComponent.h"
 #include "Combat/SLCombatMomentSubsystem.h"
 #include "Combat/SLCombatFeelSettings.h"
+#include "Combat/SLLockOnComponent.h"
 #include "Animation/AnimMontage.h"
 #include "Animation/SLAnimNotifyState_WeaponTrace.h"
 #include "TimerManager.h"
@@ -107,6 +109,7 @@ void USLMeleeAttackAbility::EndAbility(const FGameplayAbilitySpecHandle Handle,
 	bool bReplicateEndAbility, bool bWasCancelled)
 {
 	EndWindup();
+	StopInputSteer();
 	CloseCancelWindow();
 
 	if (AActor* Avatar = GetAvatarActorFromActorInfo())
@@ -145,7 +148,10 @@ void USLMeleeAttackAbility::PlayStep(int32 Index)
 
 	const FSLAttackStep& Step = GetActiveSteps()[Index];
 	CloseCancelWindow();
+	TracesInStep = CountWeaponTraces(Step.Montage);
+	TracesEnded = 0;
 	UpdateWarpTarget(Step);
+	BeginInputSteer();
 
 	BeginWindup(Step.Montage);
 	if (USLCombatComponent* CombatComp = GetAvatarActorFromActorInfo()->FindComponentByClass<USLCombatComponent>())
@@ -424,16 +430,8 @@ void USLMeleeAttackAbility::ApplyWarp(bool bDebug) const
 				FString::Printf(TEXT("Miknatis: hedef yok (menzil %.0f, aci %.0f)"), MagnetRange, MagnetMaxAngle));
 		}
 		// Hedef yok: montajdaki warp penceresi boşa düşer, saldırı kendi kök hareketiyle oynar.
-		// Oyuncu yön tuşuna basıyorsa vuruş o yöne döner (anında; kök hareketi ileri itmeye devam eder)
+		// Oyuncu yön tuşuna basıyorsa vuruş sırasında o yöne döner (BeginInputSteer)
 		Warping->RemoveWarpTarget(WarpTargetName);
-		if (Avatar->IsPlayerControlled())
-		{
-			const FVector InputDir = Avatar->GetLastMovementInputVector().GetSafeNormal2D();
-			if (!InputDir.IsNearlyZero())
-			{
-				Avatar->SetActorRotation(InputDir.Rotation());
-			}
-		}
 		return;
 	}
 
@@ -605,8 +603,69 @@ void USLMeleeAttackAbility::EndWindup()
 	}
 }
 
+void USLMeleeAttackAbility::BeginInputSteer()
+{
+	StopInputSteer();
+	if (WarpTarget.IsValid() || !IsPlayerOwned() || InputTurnSpeed <= 0.f) return;
+
+	// Kilitliyken yön tuşu yana kaymak içindir: vuruş kilitli hedeften dönmesin
+	const AActor* Avatar = GetAvatarActorFromActorInfo();
+	const USLLockOnComponent* Lock = Avatar ? Avatar->FindComponentByClass<USLLockOnComponent>() : nullptr;
+	if (Lock && Lock->IsLockedOn()) return;
+
+	// Dönüşü karakter kendi Tick'inde yapar (kamera kolundan önce): kamera titremez
+	if (ASLPlayerCharacter* Player = Cast<ASLPlayerCharacter>(GetAvatarActorFromActorInfo()))
+	{
+		Player->BeginAttackSteer(InputTurnSpeed, InputTurnMaxRate);
+	}
+}
+
+void USLMeleeAttackAbility::StopInputSteer()
+{
+	if (ASLPlayerCharacter* Player = Cast<ASLPlayerCharacter>(GetAvatarActorFromActorInfo()))
+	{
+		Player->EndAttackSteer();
+	}
+}
+
+int32 USLMeleeAttackAbility::CountWeaponTraces(const UAnimMontage* Montage)
+{
+	if (!Montage) return 0;
+
+	auto CountIn = [](const TArray<FAnimNotifyEvent>& Notifies)
+	{
+		int32 Count = 0;
+		for (const FAnimNotifyEvent& Notify : Notifies)
+		{
+			Count += Notify.NotifyStateClass && Notify.NotifyStateClass->IsA<USLAnimNotifyState_WeaponTrace>();
+		}
+		return Count;
+	};
+
+	// Önce montajın kendi notify'ları, yoksa içindeki animasyonlarınki (FindFirstHitTime ile aynı sıra)
+	int32 Count = CountIn(Montage->Notifies);
+	if (Count > 0) return Count;
+	for (const FSlotAnimationTrack& Slot : Montage->SlotAnimTracks)
+	{
+		for (const FAnimSegment& Segment : Slot.AnimTrack.AnimSegments)
+		{
+			if (const UAnimSequenceBase* Anim = Segment.GetAnimReference())
+			{
+				Count += CountIn(Anim->Notifies);
+			}
+		}
+	}
+	return Count;
+}
+
 void USLMeleeAttackAbility::OpenCancelWindow()
 {
+	// Çok vuruşlu hamle (özel hamle): son kesik bitmeden pencere açılmaz, yoksa tık spamı hamleyi yarıda keser
+	++TracesEnded;
+	if (!OpensCancelWindowEarly() && TracesEnded < TracesInStep) return;
+
+	// Kılıç çekildi: dönüş biter (sonraki adım yeniden başlatır)
+	StopInputSteer();
 	if (bCancelWindowOpen) return;
 	if (UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo())
 	{

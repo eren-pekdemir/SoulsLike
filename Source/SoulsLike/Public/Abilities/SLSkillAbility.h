@@ -38,6 +38,11 @@ public:
 
 	virtual bool GrantsFocus() const override { return false; }
 
+	// Hamle sonuna kadar oynar: tık spamı ya da kaçış dışı girdi son kesikten önce kesemez
+	virtual bool OpensCancelWindowEarly() const override { return false; }
+
+	float GetFocusCost() const { return FocusCost; }
+
 protected:
 	// Gereken ve harcanan Focus (bar 0..100)
 	UPROPERTY(EditDefaultsOnly, Category = "Skill", meta = (ClampMin = "0"))
