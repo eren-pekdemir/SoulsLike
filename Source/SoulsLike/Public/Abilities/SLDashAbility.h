@@ -4,12 +4,16 @@
 
 #include "CoreMinimal.h"
 #include "Abilities/SLDodgeAbility.h"
+#include "Abilities/SLDodgeRules.h"
 #include "SLDashAbility.generated.h"
 
+class ACharacter;
+
 /**
- * Atılma (roll yerine): yön tuşu + kaçış, kısa sürede birkaç metre kayar; yön yoksa geri adım.
+ * Kaçış: yön tuşu + kaçış kısa bir adım atar; yön yoksa geri adım. Adımın hemen ardından
+ * (RollChainWindow) tekrar basılırsa aynı yöne takla. Takla taklaya bağlanmaz.
  * Hareket kök hareketi kaynağıyla yapılır (animasyondan bağımsız); montaj yalnızca görüntü.
- * Atılma boyunca dokunulmazlık ve arkasında solan hayalet kopyalar.
+ * Hareket boyunca dokunulmazlık; ayak hizasında toz (hayalet sayısı ayardan, varsayılan 0).
  * Kaçış yeteneğinden türer: atılma saldırısı, düşman beyni ve iptal kuralları aynen çalışır.
  * Ayarlar: Project Settings -> SoulsLike Combat Feel -> Dash.
  */
@@ -29,7 +33,19 @@ public:
 
 	static const FName RootMotionName;
 
+	// Zincir: sıradaki basış adım mı takla mı (Now anındaki)
+	ESLDodgeMove PeekNextMove(float Now, float ChainWindow) const;
+	void RecordMoveEnd(ESLDodgeMove Move, float EndTime);
+	// Kusursuz kaçış gibi kesmeler: sıradaki basış adım olsun
+	void ResetChain();
+
+protected:
+	// Takla montajları: DirectionalMontages ile aynı 8 yön sırası
+	UPROPERTY(EditDefaultsOnly, Category = "Dash")
+	TArray<TObjectPtr<UAnimMontage>> RollMontages;
+
 private:
+	void SpawnDust(const ACharacter* Character) const;
 	void SpawnGhost();
 	void EndInvulnerability();
 	void FinishDash();
@@ -39,4 +55,12 @@ private:
 	FTimerHandle FinishTimer;
 	int32 GhostsLeft = 0;
 	bool bInvulnerable = false;
+
+	// Zincir için: son hareket ve bitiş zamanı (örnek aktör başına tek, kalıcı)
+	ESLDodgeMove CurrentMove = ESLDodgeMove::Step;
+	ESLDodgeMove LastMove = ESLDodgeMove::Step;
+	float LastMoveEndTime = -100.f;
+
+	// Kesilirse (kusursuz kaçış) durdurulacak montaj
+	TWeakObjectPtr<UAnimMontage> PlayedMontage;
 };

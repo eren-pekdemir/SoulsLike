@@ -11,6 +11,13 @@
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/RootMotionSource.h"
+#include "Animation/AnimInstance.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
+#include "Particles/ParticleSystem.h"
 #include "SLGameplayTags.h"
 #include "TimerManager.h"
 
@@ -43,13 +50,17 @@ void USLDashAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle, co
 	const FGameplayTagContainer AttackTags(SLGameplayTags::Ability_Attack);
 	ASC->CancelAbilities(&AttackTags, nullptr, this);
 
-	// Yön: girdi yoksa geri adım
+	// Adım mı takla mı: adımın hemen ardından basıldıysa takla
+	CurrentMove = PeekNextMove(GetWorld()->GetTimeSeconds(), Feel->RollChainWindow);
+	const bool bRoll = CurrentMove == ESLDodgeMove::Roll;
+
+	// Yön: girdi yoksa geri
 	FVector Input = Character->GetDodgeInput();
 	Input.Z = 0.f;
 	const bool bHasInput = Input.Normalize();
 	const FVector Dir = bHasInput ? Input : -Character->GetActorForwardVector().GetSafeNormal2D();
-	const float Distance = bHasInput ? Feel->DashDistance : Feel->BackstepDistance;
-	const float Duration = FMath::Max(Feel->DashDuration, 0.05f);
+	const float Distance = bRoll ? Feel->RollDistance : (bHasInput ? Feel->DashDistance : Feel->BackstepDistance);
+	const float Duration = FMath::Max(bRoll ? Feel->RollDuration : Feel->DashDuration, 0.05f);
 
 	// Kilitsizken gittiği yöne döner; kilitliyken hedefe bakmaya devam eder (yan/geri atılma)
 	if (bHasInput && !Character->IsStrafing())
@@ -67,8 +78,10 @@ void USLDashAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle, co
 	Force->FinishVelocityParams.SetVelocity = Dir * 150.f;   // durup kalmasın, hafif süzülsün
 	Character->GetCharacterMovement()->ApplyRootMotionSource(Force);
 
-	// Görüntü: yönlü adım montajı (InPlace), hızlı
-	if (DirectionalMontages.Num() == 8)
+	// Görüntü: yönlü adım ya da takla montajı (InPlace); eksik dizi ya da boş yuva sadece görüntüsüz kalır
+	const TArray<TObjectPtr<UAnimMontage>>& Montages = bRoll ? RollMontages : DirectionalMontages;
+	PlayedMontage.Reset();
+	if (Montages.Num() == 8)
 	{
 		int32 Index = 4;
 		if (bHasInput)
@@ -76,10 +89,15 @@ void USLDashAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle, co
 			const float Angle = FMath::FindDeltaAngleDegrees(Character->GetActorRotation().Yaw, Dir.Rotation().Yaw);
 			Index = (FMath::RoundToInt(Angle / 45.f) + 8) % 8;
 		}
-		if (UAnimMontage* Montage = DirectionalMontages[Index])
+		if (UAnimMontage* Montage = Montages[Index])
 		{
+			// Takla animasyonu taklanın süresine sığar: bitince karakter hâlâ yuvarlanıyor görünmesin
+			const float Rate = bRoll
+				? SLDodgeRules::FitMontageRate(Montage->GetPlayLength(), Duration + Feel->DashRecovery)
+				: Feel->DashMontageRate;
+			PlayedMontage = Montage;
 			UAbilityTask_PlayMontageAndWait* Task = UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(
-				this, NAME_None, Montage, Feel->DashMontageRate, NAME_None, /*bStopWhenAbilityEnds*/ false);
+				this, NAME_None, Montage, Rate, NAME_None, /*bStopWhenAbilityEnds*/ false);
 			Task->ReadyForActivation();
 		}
 	}
@@ -89,11 +107,13 @@ void USLDashAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle, co
 	bInvulnerable = true;
 	FTimerManager& Timers = GetWorld()->GetTimerManager();
 	Timers.SetTimer(InvulnerableTimer, FTimerDelegate::CreateUObject(this, &USLDashAbility::EndInvulnerability),
-		FMath::Max(Feel->DashInvulnerableTime, 0.01f), false);
+		FMath::Max(bRoll ? Feel->RollInvulnerableTime : Feel->DashInvulnerableTime, 0.01f), false);
 
-	// Hayalet izi
+	SpawnDust(Character);
+
+	// Hayalet izi (ayardan; varsayılan yok)
 	GhostsLeft = Feel->GhostCount;
-	SpawnGhost();
+	if (GhostsLeft > 0) SpawnGhost();
 	if (GhostsLeft > 0)
 	{
 		Timers.SetTimer(GhostTimer, FTimerDelegate::CreateUObject(this, &USLDashAbility::SpawnGhost),
@@ -102,6 +122,43 @@ void USLDashAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle, co
 
 	Timers.SetTimer(FinishTimer, FTimerDelegate::CreateUObject(this, &USLDashAbility::FinishDash),
 		Duration + Feel->DashRecovery, false);
+}
+
+ESLDodgeMove USLDashAbility::PeekNextMove(float Now, float ChainWindow) const
+{
+	return SLDodgeRules::ChooseMove(LastMove, LastMoveEndTime, Now, ChainWindow);
+}
+
+void USLDashAbility::RecordMoveEnd(ESLDodgeMove Move, float EndTime)
+{
+	LastMove = Move;
+	LastMoveEndTime = EndTime;
+}
+
+void USLDashAbility::ResetChain()
+{
+	LastMove = ESLDodgeMove::Step;
+	LastMoveEndTime = -100.f;
+}
+
+void USLDashAbility::SpawnDust(const ACharacter* Character) const
+{
+	UFXSystemAsset* Effect = GetDefault<USLCombatFeelSettings>()->DashDustEffect.LoadSynchronous();
+	if (!Effect || !Character) return;
+
+	// Ayak hizası: kapsülün altı
+	const float HalfHeight = Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const FVector Feet = Character->GetActorLocation() - FVector(0.f, 0.f, HalfHeight);
+	const FRotator Facing = Character->GetActorRotation();
+
+	if (UNiagaraSystem* Niagara = Cast<UNiagaraSystem>(Effect))
+	{
+		UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), Niagara, Feet, Facing);
+	}
+	else if (UParticleSystem* Cascade = Cast<UParticleSystem>(Effect))
+	{
+		UGameplayStatics::SpawnEmitterAtLocation(GetWorld(), Cascade, Feet, Facing);
+	}
 }
 
 void USLDashAbility::SpawnGhost()
@@ -141,5 +198,22 @@ void USLDashAbility::EndAbility(const FGameplayAbilitySpecHandle Handle, const F
 		Timers.ClearTimer(FinishTimer);
 	}
 	EndInvulnerability();
+
+	// Kesildiyse (kusursuz kaçış) adım/takla görüntüsü de dursun
+	if (bWasCancelled && PlayedMontage.IsValid())
+	{
+		const ACharacter* Character = Cast<ACharacter>(GetAvatarActorFromActorInfo());
+		if (UAnimInstance* Anim = Character && Character->GetMesh() ? Character->GetMesh()->GetAnimInstance() : nullptr)
+		{
+			Anim->Montage_Stop(0.1f, PlayedMontage.Get());
+		}
+	}
+	PlayedMontage.Reset();
+
+	// Zincir: bitti ya da kesildi, fark etmez; sıradaki basış buna göre adım ya da takla
+	if (const UWorld* World = GetWorld())
+	{
+		RecordMoveEnd(CurrentMove, World->GetTimeSeconds());
+	}
 	USLGameplayAbility::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
 }

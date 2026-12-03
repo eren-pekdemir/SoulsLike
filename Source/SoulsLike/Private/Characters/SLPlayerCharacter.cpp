@@ -112,8 +112,14 @@ void ASLPlayerCharacter::OnAttackEvaded(AActor* Attacker)
 		{
 			ASC->CancelAbilityHandle(Spec.Handle);
 		}
+		// Takla zinciri de sıfırlansın: arkasına geçtikten sonraki basış takla olup uzaklaştırmasın
+		if (USLDashAbility* Dash = Cast<USLDashAbility>(Spec.GetPrimaryInstance()))
+		{
+			Dash->ResetChain();
+		}
 	}
 	LastDodgeEndTime = -100.f;
+	if (BufferedAbility == DodgeAbility) BufferedAbility = nullptr;   // çift basış: ikinci kaçış düşmesin
 
 	if (!TeleportTo(Behind, Face, /*bIsATest*/ false, /*bNoCheck*/ false)) return;   // arkası duvar: geçme
 	GetCharacterMovement()->StopMovementImmediately();

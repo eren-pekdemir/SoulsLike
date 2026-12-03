@@ -9,6 +9,7 @@
 class USoundBase;
 class UMaterialInterface;
 class UNiagaraSystem;
+class UFXSystemAsset;   // Particles/ParticleSystem.h
 
 /**
  * Dövüş hissi: kılıç savurma sesi ve kılıç izi. Bütün karakterler (oyuncu, düşman, boss) bunu kullanır.
@@ -178,16 +179,17 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Parry", meta = (ClampMin = "0.1"))
 	float ParrySoundPitch = 1.25f;
 
-	// --- Atılma (roll yerine) ---
+	// --- Kaçış: kısa adım; adımın hemen ardından tekrar basılırsa takla ---
+	// Adım mesafesi (PBZ gibi kısa ve çevik; ışınlanma gibi görünmesin)
 	UPROPERTY(Config, EditAnywhere, Category = "Dash", meta = (ClampMin = "0"))
-	float DashDistance = 350.f;
+	float DashDistance = 180.f;
 
 	// Yön tuşu yokken geri adım mesafesi
 	UPROPERTY(Config, EditAnywhere, Category = "Dash", meta = (ClampMin = "0"))
 	float BackstepDistance = 220.f;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Dash", meta = (ClampMin = "0.05"))
-	float DashDuration = 0.18f;
+	float DashDuration = 0.15f;
 
 	// Atılmadan sonra kısa toparlanma (bu sürede atılma saldırısı yapılabilir)
 	UPROPERTY(Config, EditAnywhere, Category = "Dash", meta = (ClampMin = "0"))
@@ -200,12 +202,32 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Dash", meta = (ClampMin = "0.1"))
 	float DashMontageRate = 2.f;
 
+	// Takla: adımdan RollChainWindow saniye içinde tekrar basılınca, aynı yöne
+	UPROPERTY(Config, EditAnywhere, Category = "Dash", meta = (ClampMin = "0"))
+	float RollDistance = 300.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Dash", meta = (ClampMin = "0.05"))
+	float RollDuration = 0.4f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Dash", meta = (ClampMin = "0"))
+	float RollInvulnerableTime = 0.3f;
+
+	// Adım bittikten sonra taklaya bağlanma süresi (adım sürerken basılan tampona alınır, bitince gelir)
+	UPROPERTY(Config, EditAnywhere, Category = "Dash", meta = (ClampMin = "0"))
+	float RollChainWindow = 0.25f;
+
+	// Adım ve taklada ayak hizasında çıkan toz (Niagara ya da Cascade)
+	UPROPERTY(Config, EditAnywhere, Category = "Dash")
+	TSoftObjectPtr<UFXSystemAsset> DashDustEffect =
+		TSoftObjectPtr<UFXSystemAsset>(FSoftObjectPath(TEXT("/Game/TrailPack/Particles/Cascade/Speed/Trail_Sparks/P_SpeedDust.P_SpeedDust")));
+
 	// Hayalet kopyalar: saydam materyal ("Opacity" skaler parametresi olmalı)
 	UPROPERTY(Config, EditAnywhere, Category = "Dash")
 	TSoftObjectPtr<UMaterialInterface> GhostMaterial;
 
+	// Kaçışta bırakılan hayalet sayısı (0 = yok; kusursuz kaçıştaki hayalet bundan bağımsız)
 	UPROPERTY(Config, EditAnywhere, Category = "Dash", meta = (ClampMin = "0"))
-	int32 GhostCount = 3;
+	int32 GhostCount = 0;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Dash", meta = (ClampMin = "0.01"))
 	float GhostInterval = 0.05f;
