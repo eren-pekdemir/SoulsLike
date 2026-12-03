@@ -7,6 +7,7 @@
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemGlobals.h"
 #include "Abilities/SLMeleeAttackAbility.h"
+#include "Abilities/SLSkillAbility.h"
 #include "Combat/SLCombatFeelSettings.h"
 #include "Kismet/GameplayStatics.h"
 #include "NiagaraComponent.h"
@@ -100,25 +101,51 @@ void USLCombatComponent::PlaySwingSound()
 		FMath::FRandRange(FMath::Min(Pitch.X, Pitch.Y), FMath::Max(Pitch.X, Pitch.Y)));
 }
 
+bool USLCombatComponent::IsHeavyOrSkillSwing() const
+{
+	const UAbilitySystemComponent* ASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(GetOwner());
+	if (!ASC) return false;
+	for (const FGameplayAbilitySpec& Spec : ASC->GetActivatableAbilities())
+	{
+		const USLMeleeAttackAbility* Melee = Cast<USLMeleeAttackAbility>(Spec.Ability);
+		if (Melee && Spec.IsActive())
+		{
+			return Melee->AttackType == ESLAttackType::Heavy || Melee->IsA<USLSkillAbility>();
+		}
+	}
+	return false;
+}
+
+UNiagaraComponent* USLCombatComponent::GetOrCreateTrail(bool bHeavy)
+{
+	const USLCombatFeelSettings* Settings = GetDefault<USLCombatFeelSettings>();
+	const bool bUseHeavy = bHeavy && !Settings->HeavySwingTrail.IsNull();
+	TObjectPtr<UNiagaraComponent>& Slot = bUseHeavy ? HeavyTrailComponent : LightTrailComponent;
+	if (Slot) return Slot;
+
+	const ASLCharacterBase* Character = Cast<ASLCharacterBase>(GetOwner());
+	UStaticMeshComponent* WeaponMesh = Character ? Character->GetWeaponMesh() : nullptr;
+	const TSoftObjectPtr<UNiagaraSystem>& Asset = bUseHeavy ? Settings->HeavySwingTrail : Settings->SwingTrail;
+	UNiagaraSystem* System = Asset.LoadSynchronous();
+	if (!WeaponMesh || !System) return nullptr;
+
+	// Kılıç ağzına takılı, savaş boyunca yeniden kullanılır
+	const FVector AnchorLocal = FMath::Lerp(BladeStart, BladeEnd, Settings->TrailBladeAlpha);
+	Slot = UNiagaraFunctionLibrary::SpawnSystemAttached(System, WeaponMesh, NAME_None, AnchorLocal,
+		FRotator::ZeroRotator, EAttachLocation::KeepRelativeOffset, /*bAutoDestroy*/ false,
+		/*bAutoActivate*/ false);
+	return Slot;
+}
+
 void USLCombatComponent::StartTrail()
 {
 	const USLCombatFeelSettings* Settings = GetDefault<USLCombatFeelSettings>();
 	const ASLCharacterBase* Character = Cast<ASLCharacterBase>(GetOwner());
 	UStaticMeshComponent* WeaponMesh = Character ? Character->GetWeaponMesh() : nullptr;
-	if (!WeaponMesh || Settings->SwingTrail.IsNull()) return;
+	if (!WeaponMesh) return;
 
-	if (!TrailComponent)
-	{
-		UNiagaraSystem* System = Settings->SwingTrail.LoadSynchronous();
-		if (!System) return;
-
-		// Kılıç ağzına takılı, savaş boyunca yeniden kullanılır
-		const FVector AnchorLocal = FMath::Lerp(BladeStart, BladeEnd, Settings->TrailBladeAlpha);
-		TrailComponent = UNiagaraFunctionLibrary::SpawnSystemAttached(System, WeaponMesh, NAME_None, AnchorLocal,
-			FRotator::ZeroRotator, EAttachLocation::KeepRelativeOffset, /*bAutoDestroy*/ false,
-			/*bAutoActivate*/ false);
-		if (!TrailComponent) return;
-	}
+	TrailComponent = GetOrCreateTrail(IsHeavyOrSkillSwing());
+	if (!TrailComponent) return;
 
 	const float BladeLength = (BladeEnd - BladeStart).Size() * WeaponMesh->GetComponentScale().GetMax();
 	TrailComponent->SetVariableFloat(Settings->TrailWidthParameter,
@@ -149,9 +176,16 @@ void USLCombatComponent::PlayTelegraph(bool bHeavy, bool bFirstStep)
 		{
 			const FVector TipLocal = FMath::Lerp(BladeStart, BladeEnd, Settings->GlintBladeAlpha);
 			const float Scale = bHeavy ? Settings->GlintHeavyScale : 1.f;
-			UNiagaraFunctionLibrary::SpawnSystemAttached(Glint, WeaponMesh, NAME_None, TipLocal, FRotator::ZeroRotator,
-				FVector(Scale), EAttachLocation::KeepRelativeOffset, /*bAutoDestroy*/ true,
-				ENCPoolMethod::None, /*bAutoActivate*/ true);
+			// Etkinleştirmeden önce renk: mavi = savuşturulabilir, kırmızı = savuşturulamaz (kaç)
+			UNiagaraComponent* GlintComp = UNiagaraFunctionLibrary::SpawnSystemAttached(Glint, WeaponMesh, NAME_None,
+				TipLocal, FRotator::ZeroRotator, FVector(Scale), EAttachLocation::KeepRelativeOffset,
+				/*bAutoDestroy*/ true, ENCPoolMethod::None, /*bAutoActivate*/ false);
+			if (GlintComp)
+			{
+				GlintComp->SetVariableLinearColor(Settings->GlintColorParameter,
+					bHeavy ? Settings->GlintUnparryableColor : Settings->GlintParryableColor);
+				GlintComp->Activate(/*bReset*/ true);
+			}
 		}
 	}
 

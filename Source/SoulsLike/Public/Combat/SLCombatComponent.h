@@ -55,6 +55,19 @@ private:
 	void UpdateTrailDirection();
 	bool IsHeavySwing() const;
 
+	// Ağır vuruş ya da özel hamle: renkli iz (hafif vuruşta ince iz)
+	bool IsHeavyOrSkillSwing() const;
+
+	// Hafif ve ağır iz ayrı bileşenler (kılıç ağzına takılı, savaş boyunca yeniden kullanılır)
+	UNiagaraComponent* GetOrCreateTrail(bool bHeavy);
+
+	UPROPERTY()
+	TObjectPtr<UNiagaraComponent> LightTrailComponent;
+
+	UPROPERTY()
+	TObjectPtr<UNiagaraComponent> HeavyTrailComponent;
+
+	// Şu an çizen iz (ikisinden biri)
 	UPROPERTY()
 	TObjectPtr<UNiagaraComponent> TrailComponent;
 

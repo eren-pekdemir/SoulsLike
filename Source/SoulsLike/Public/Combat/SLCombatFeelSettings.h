@@ -40,8 +40,13 @@ public:
 
 	// Kılıç izi (Niagara ribbon): kılıç ağzının süpürdüğü yüzey, WeaponTrace boyunca.
 	// Ribbon Renderer "Custom Side Vector" ile açılır: genişlik yönü kılıcın kendisidir (kamera değil).
+	// Hafif vuruş izi: ince, göze batmayan (ör. TrailPack Translucent Wave: kılıcın geçtiği yerde hafif bulanıklık)
 	UPROPERTY(Config, EditAnywhere, Category = "Trail")
 	TSoftObjectPtr<UNiagaraSystem> SwingTrail;
+
+	// Ağır vuruş ve özel hamle izi: renkli, belirgin. Boşsa hafif iz kullanılır.
+	UPROPERTY(Config, EditAnywhere, Category = "Trail")
+	TSoftObjectPtr<UNiagaraSystem> HeavySwingTrail;
 
 	// İzin merkezinin kılıç ağzındaki yeri (0 = koruma, 1 = uç)
 	UPROPERTY(Config, EditAnywhere, Category = "Trail", meta = (ClampMin = "0", ClampMax = "1"))
@@ -307,4 +312,17 @@ public:
 
 	UPROPERTY(Config, EditAnywhere, Category = "Telegraph", meta = (ClampMin = "0"))
 	float GlintHeavyScale = 1.6f;
+
+	// Parıltının rengi bu kullanıcı parametresine verilir (Niagara'da User.GlintColor, Linear Color;
+	// Initialize Particle -> Color buna bağlanmalı). Parametre yoksa parıltı kendi renginde kalır.
+	UPROPERTY(Config, EditAnywhere, Category = "Telegraph")
+	FName GlintColorParameter = TEXT("GlintColor");
+
+	// Hafif saldırı: savuşturulabilir (parry) -> mavi
+	UPROPERTY(Config, EditAnywhere, Category = "Telegraph")
+	FLinearColor GlintParryableColor = FLinearColor(0.25f, 0.6f, 1.f, 1.f);
+
+	// Ağır saldırı: savuşturulamaz, kaç ya da blokla -> kırmızı
+	UPROPERTY(Config, EditAnywhere, Category = "Telegraph")
+	FLinearColor GlintUnparryableColor = FLinearColor(1.f, 0.08f, 0.03f, 1.f);
 };
