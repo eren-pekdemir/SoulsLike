@@ -50,6 +50,7 @@ void USLMeleeAttackAbility::ActivateAbility(const FGameplayAbilitySpecHandle Han
 	const FGameplayEventData* TriggerEventData)
 {
 	Super::ActivateAbility(Handle, ActorInfo, ActivationInfo, TriggerEventData);
+	bHadContact = false;
 
 	// Kural 1: önünde yerde yatan düşman varsa ağır saldırı yerine yer bitiricisi
 	if (AttackType == ESLAttackType::Heavy && TryGroundFinisher())
@@ -242,14 +243,16 @@ void USLMeleeAttackAbility::OnWeaponHit(AActor* Target, const FHitResult& Hit)
 	CueParams.Instigator = GetAvatarActorFromActorInfo();
 
 	// Kural 2: öldürücü vuruş bitiriciye dönüşür (bloklanan vuruş hasar vermez, öldüremez)
-	if (TargetChar && !TargetChar->IsBlockingAgainst(Avatar) && Step.Damage >= TargetChar->GetHealth()
+	if (TargetChar) bHadContact = true;
+	const bool bBlockedByTarget = TargetChar && !bUnblockable && TargetChar->IsBlockingAgainst(Avatar);
+	if (TargetChar && !bBlockedByTarget && Step.Damage >= TargetChar->GetHealth()
 		&& TryLethalFinisher(TargetChar))
 	{
 		return;
 	}
 
 	// 0. Sonuca vurulan taraf karar verir (blok, ileride parry ve gard kırılması)
-	const ESLHitResult Result = TargetChar ? TargetChar->ResolveHit(Avatar, AttackType) : ESLHitResult::Hit;
+	const ESLHitResult Result = TargetChar ? TargetChar->ResolveHit(Avatar, AttackType, bUnblockable) : ESLHitResult::Hit;
 
 	// Odak: saldıran (oyuncu) isabetle, savunan (oyuncu) parry ile kazanır
 	const USLCombatFeelSettings* Feel = GetDefault<USLCombatFeelSettings>();

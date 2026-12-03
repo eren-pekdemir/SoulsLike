@@ -1,4 +1,4 @@
-// Fill out your copyright notice in the Description page of Project Settings.
+﻿// Fill out your copyright notice in the Description page of Project Settings.
 
 #pragma once
 
@@ -93,6 +93,15 @@ public:
 
 	// Şu an oynayan kombo adımı (0'dan)
 	int32 GetComboIndex() const { return ComboIndex; }
+
+	// Parry de blok da tutmaz: kaç ya da ye (kırmızı Killer Move)
+	UPROPERTY(EditDefaultsOnly, Category = "Attack")
+	bool bUnblockable = false;
+
+	bool IsUnblockable() const { return bUnblockable; }
+
+	// Bu etkinleşmede kılıç birine değdi mi (isabet, blok, parry). Iska = hiç temas yok.
+	bool HadContactThisActivation() const { return bHadContact; }
 
 	// Zincirin son adımı oynuyor (bir tık daha zinciri ilerletemez)
 	bool IsOnLastStep() const { return ComboIndex + 1 >= GetActiveSteps().Num(); }
@@ -198,6 +207,7 @@ private:
 	static int32 CountWeaponTraces(const UAnimMontage* Montage);
 	int32 TracesInStep = 0;
 	int32 TracesEnded = 0;
+	bool bHadContact = false;
 	bool bCancelWindowOpen = false;
 	float CancelWindowOpenTime = 0.f;
 

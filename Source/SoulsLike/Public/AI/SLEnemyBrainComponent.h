@@ -1,9 +1,10 @@
-// Fill out your copyright notice in the Description page of Project Settings.
+﻿// Fill out your copyright notice in the Description page of Project Settings.
 
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "GameplayTagContainer.h"
 #include "SLEnemyBrainComponent.generated.h"
 
 class AController;
@@ -11,6 +12,8 @@ class UAbilitySystemComponent;
 class UGameplayAbility;
 class USLEnemyPersonality;
 class USLMeleeAttackAbility;
+class USLMoveSet;
+struct FSLAttackString;
 
 // Oyuncunun saldırısına verilen tepki
 UENUM()
@@ -29,26 +32,26 @@ struct FSLEnemyAttack
 	GENERATED_BODY()
 
 	// Düşmanın StartupAbilities listesinde de olmalı
-	UPROPERTY(EditDefaultsOnly)
+	UPROPERTY(EditAnywhere)
 	TSubclassOf<USLMeleeAttackAbility> Ability;
 
 	// Bu mesafeler arasındayken saldırır (cm). Uzaktaysa önce MaxRange'e yürür.
-	UPROPERTY(EditDefaultsOnly, meta = (ClampMin = "0"))
+	UPROPERTY(EditAnywhere, meta = (ClampMin = "0"))
 	float MinRange = 0.f;
 
-	UPROPERTY(EditDefaultsOnly, meta = (ClampMin = "0"))
+	UPROPERTY(EditAnywhere, meta = (ClampMin = "0"))
 	float MaxRange = 220.f;
 
 	// Seçilme ağırlığı (büyük = sık)
-	UPROPERTY(EditDefaultsOnly, meta = (ClampMin = "0"))
+	UPROPERTY(EditAnywhere, meta = (ClampMin = "0"))
 	float Weight = 1.f;
 
 	// Bu saldırı bittikten sonra tekrar seçilmeden önce geçecek süre (sn)
-	UPROPERTY(EditDefaultsOnly, meta = (ClampMin = "0"))
+	UPROPERTY(EditAnywhere, meta = (ClampMin = "0"))
 	float Cooldown = 0.f;
 
 	// Yeteneğin kaç adımına kadar zincirlenebilir (1 = tek vuruş)
-	UPROPERTY(EditDefaultsOnly, meta = (ClampMin = "1"))
+	UPROPERTY(EditAnywhere, meta = (ClampMin = "1"))
 	int32 MaxComboSteps = 1;
 };
 
@@ -92,10 +95,40 @@ public:
 	// Sendeleme, yere düşme, vurulma tepkisi ya da ölüm: bu sırada hareket ve karar yok
 	bool IsBusy() const;
 
+	// IsBusy'nin baktığı durumlar
+	static FGameplayTagContainer GetBusyTags();
+
 	float GetTimeUntilNextAttack() const;
 
 	// Saldırı durumu başladı: saldırırken oyuncuya tepki verilmez (yarıda bırakmasın)
 	void NotifyAttackStarted() { bAttacking = true; }
+
+	// --- Seriler (boss): MoveSet atanmışsa tek saldırı yerine seri seçilir ---
+	bool HasMoveSet() const;
+
+	// Bu mesafeye ve faza uygun bir seri seç (indeks). Yoksa INDEX_NONE.
+	int32 ChooseString(float Distance) const;
+
+	const FSLAttackString* GetString(int32 Index) const;
+
+	// Seri başladı: bitene ve açılış penceresi kapanana kadar oyuncuya tepki yok
+	void NotifyStringStarted(int32 StringIndex) { bAttacking = true; CurrentStringIndex = StringIndex; }
+
+	// Seri bitti: savunmasız süre başlar (State.Opening). bWhiffed = son halka kimseye değmedi.
+	void BeginOpening(int32 StringIndex, bool bWhiffed);
+
+	bool IsInOpening() const { return OpeningEndTime > 0.f; }
+
+	// Seri görevi çıktı (açılış bittikten ya da kesildikten sonra): bekleme süreleri başlar
+	void NotifyStringFinished(int32 StringIndex);
+
+	int32 GetPhase() const { return Phase; }
+
+	// Oyuncuyu fark edip savaşa girdi mi (boss barı bununla belirir)
+	bool HasEngaged() const { return bEngaged; }
+
+	// Faz 2: Personality2 atanmışsa kişilik değişir
+	void SetPhase(int32 NewPhase);
 
 	ESLReaction GetReaction() const { return Reaction; }
 
@@ -140,6 +173,14 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Brain")
 	TArray<FSLEnemyAttack> Attacks;
 
+	// Boss: saldırı serileri. Atanmışsa Attacks yerine bu kullanılır.
+	UPROPERTY(EditDefaultsOnly, Category = "Brain|Boss")
+	TObjectPtr<USLMoveSet> MoveSet;
+
+	// Boss faz 2 kişiliği (boşsa kişilik değişmez)
+	UPROPERTY(EditDefaultsOnly, Category = "Brain|Boss")
+	TObjectPtr<USLEnemyPersonality> Personality2;
+
 	// Adalet: düşman saldırısının vuruştan önceki görünür hazırlığı en az bu kadar olmalı (sn).
 	// Daha kısaysa oyun başında uyarı yazılır (oyuncu tepki veremez).
 	UPROPERTY(EditDefaultsOnly, Category = "Brain", meta = (ClampMin = "0"))
@@ -152,7 +193,13 @@ protected:
 private:
 	float Now() const;
 	float RollAttackInterval(float Scale) const;
+
+	// Oyuncu baskı mesafesinde mi (Personality -> Pressure)
+	bool IsUnderPressure() const;
 	bool IsReady(int32 Index, float Distance, bool bAllowApproach) const;
+	void WarnUnfairWindup(const USLMeleeAttackAbility* Ability) const;
+	void TickOpening();
+	void DrawBossDebug() const;
 
 	// --- Okuma ---
 	void UpdateReading(const AActor* Target, const UAbilitySystemComponent* TargetASC);
@@ -184,4 +231,12 @@ private:
 	float NextAttackTime = 0.f;
 	int32 LastAttackIndex = INDEX_NONE;
 	TArray<float> CooldownUntil;
+
+	// Seriler
+	int32 Phase = 1;
+	bool bEngaged = false;
+	int32 LastStringIndex = INDEX_NONE;
+	int32 CurrentStringIndex = INDEX_NONE;
+	TArray<float> StringCooldownUntil;
+	float OpeningEndTime = 0.f;
 };

@@ -31,6 +31,27 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Attack", meta = (ClampMin = "0", ClampMax = "2"))
 	float FirstAttackDelayScale = 0.5f;
 
+	// --- Baskı: oyuncu yakındayken düşman nefes aldırmaz (parry ve gard kırma fırsatı doğar) ---
+	// Oyuncu bu mesafedeyse (cm) baskı kuralları geçerli
+	UPROPERTY(EditDefaultsOnly, Category = "Pressure", meta = (ClampMin = "0"))
+	float PressureRange = 400.f;
+
+	// Baskıda saldırı arası bekleme bu katla kısalır (1 = kısalmaz)
+	UPROPERTY(EditDefaultsOnly, Category = "Pressure", meta = (ClampMin = "0.1", ClampMax = "1"))
+	float PressureIntervalScale = 0.4f;
+
+	// Baskıda kombo devam olasılığına eklenir (daha uzun seriler)
+	UPROPERTY(EditDefaultsOnly, Category = "Pressure", meta = (ClampMin = "0", ClampMax = "1"))
+	float PressureComboBonus = 0.25f;
+
+	// Saldırı bitince beklemeden hemen yeni saldırıya geçme olasılığı (zincirleme baskı)
+	UPROPERTY(EditDefaultsOnly, Category = "Pressure", meta = (ClampMin = "0", ClampMax = "1"))
+	float ChainAttackChance = 0.35f;
+
+	// Zincirleme saldırıdan önceki kısa nefes (sn, rastgele aralık): okunabilir kalsın
+	UPROPERTY(EditDefaultsOnly, Category = "Pressure")
+	FVector2D ChainAttackDelay = FVector2D(0.2f, 0.4f);
+
 	// --- Oyuncuyu okuma ---
 	// Oyuncunun saldırı hazırlığını fark etme süresi (sn, rastgele aralık). İnsan gibi: 0,2-0,4.
 	// Hazırlığı bundan kısa saldırılara tepki veremez.

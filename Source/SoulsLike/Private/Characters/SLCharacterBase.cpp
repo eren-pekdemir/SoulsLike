@@ -4,6 +4,7 @@
 #include "Public/Characters/SLCharacterBase.h"
 
 #include "AbilitySystemComponent.h"
+#include "Core/SLGameMode.h"
 #include "Abilities/GameplayAbility.h"
 #include "Abilities/SLAttributeSet.h"
 #include "Animation/AnimInstance.h"
@@ -60,7 +61,7 @@ void ASLCharacterBase::HandleDamage(float Damage, AActor* DamageInstigator)
 	FGameplayTagContainer NoReactTags;
 	NoReactTags.AddTag(SLGameplayTags::State_Staggered);
 	NoReactTags.AddTag(SLGameplayTags::State_Down);
-	if (AbilitySystem->HasAnyMatchingGameplayTags(NoReactTags)) return;
+	if (AbilitySystem->HasAnyMatchingGameplayTags(NoReactTags) || HasHyperArmor()) return;
 
 	// GA_HitReact bu event'le kendiliğinden başlar (yeteneğin trigger'ı)
 	FGameplayEventData Payload;
@@ -85,7 +86,7 @@ void ASLCharacterBase::ApplyHitStop(float Duration)
 		Duration, false);
 }
 
-ESLHitResult ASLCharacterBase::ResolveHit(AActor* Attacker, ESLAttackType Type)
+ESLHitResult ASLCharacterBase::ResolveHit(AActor* Attacker, ESLAttackType Type, bool bUnblockable)
 {
 	// Sendeleyene ağır vuruş: yere düşer. Hasar yine normal uygulanır.
 	if (Type == ESLAttackType::Heavy && AbilitySystem->HasMatchingGameplayTag(SLGameplayTags::State_Staggered))
@@ -94,6 +95,9 @@ ESLHitResult ASLCharacterBase::ResolveHit(AActor* Attacker, ESLAttackType Type)
 		SendEventToSelf(SLGameplayTags::Event_Knockdown, Attacker);
 		return ESLHitResult::Knockdown;
 	}
+
+	// Bloklanamaz saldırı (kırmızı): ne parry ne blok, düz isabet
+	if (bUnblockable) return ESLHitResult::Hit;
 
 	// Parry: ağır saldırı savuşturulamaz. Oyuncu blok tuşuna doğru anda basar (State.Parrying),
 	// düşman bloklarken ParryChance ile savuşturur.
@@ -123,6 +127,19 @@ ESLHitResult ASLCharacterBase::ResolveHit(AActor* Attacker, ESLAttackType Type)
 
 	SendEventToSelf(SLGameplayTags::Event_Blocked, Attacker);
 	return ESLHitResult::Blocked;
+}
+
+float ASLCharacterBase::GetMaxHealth() const
+{
+	return Attributes ? Attributes->GetMaxHealth() : 0.f;
+}
+
+void ASLCharacterBase::ApplyDirectDamage(float Damage, AActor* DamageInstigator)
+{
+	if (Damage <= 0.f || IsDead()) return;
+	const float Health = AbilitySystem->GetNumericAttribute(USLAttributeSet::GetHealthAttribute());
+	AbilitySystem->SetNumericAttributeBase(USLAttributeSet::GetHealthAttribute(), FMath::Max(Health - Damage, 0.f));
+	HandleDamage(Damage, DamageInstigator);
 }
 
 bool ASLCharacterBase::ReceiveParried(AActor* Parrier)
@@ -347,6 +364,15 @@ void ASLCharacterBase::Die(AActor* Killer, UAnimMontage* OverrideMontage)
 
 	AbilitySystem->AddLooseGameplayTag(SLGameplayTags::State_Dead);
 	Combat->PlayVoice(ESLVoice::Death);
+
+	// Oyuncu öldü: karşılaşma baştan başlar
+	if (IsPlayerControlled())
+	{
+		if (ASLGameMode* GameMode = GetWorld()->GetAuthGameMode<ASLGameMode>())
+		{
+			GameMode->NotifyPlayerDied();
+		}
+	}
 	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	GetCharacterMovement()->DisableMovement();
 

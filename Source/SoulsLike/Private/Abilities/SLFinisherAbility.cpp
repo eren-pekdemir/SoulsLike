@@ -4,6 +4,7 @@
 #include "Abilities/SLFinisherAbility.h"
 
 #include "AbilitySystemComponent.h"
+#include "AbilitySystemGlobals.h"
 #include "SLGameplayTags.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
@@ -11,6 +12,7 @@
 #include "Abilities/Tasks/AbilityTask_PlayMontageAndWait.h"
 #include "Characters/SLCharacterBase.h"
 #include "Characters/SLEnemyCharacter.h"
+#include "AI/SLBossRules.h"
 #include "EngineUtils.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -173,8 +175,34 @@ void USLFinisherAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle
 	BeginAlign(Attacker, Victim, *Entry);
 	BeginCinematic(Attacker, Victim, *Entry, bSlowMotion);
 
-	// İki montaj aynı karede başlar: kurban ölür, saldıran bitirir
-	Victim->DieByFinisher(Attacker, Entry->VictimMontage);
+	// Boss: bitirici canın bir kısmını alır, ancak kalan can yetmiyorsa öldürür. Kurban yerinde
+	// (yerde ya da sendeleyerek) kalır, hasar kesik anında (ImpactTime) iner.
+	const ASLEnemyCharacter* BossVictim = Cast<ASLEnemyCharacter>(Victim);
+	const float BossDamage = BossVictim && BossVictim->IsBoss()
+		? SLBossRules::FinisherDamage(Victim->GetMaxHealth(), BossVictim->GetBossFinisherDamageFraction())
+		: 0.f;
+	if (BossDamage > 0.f && !SLBossRules::FinisherIsLethal(Victim->GetHealth(), BossDamage))
+	{
+		// Saldıranın montajı bitene kadar yerinde: beyin meşgul sayar, faz geçişi bekler
+		if (UAbilitySystemComponent* VictimASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Victim))
+		{
+			VictimASC->AddLooseGameplayTag(SLGameplayTags::State_BeingExecuted);
+		}
+		HeldBoss = Victim;
+		TWeakObjectPtr<ASLCharacterBase> WeakVictim(Victim);
+		TWeakObjectPtr<AActor> WeakAttacker(Attacker);
+		Attacker->GetWorldTimerManager().SetTimer(BossImpactTimer,
+			FTimerDelegate::CreateWeakLambda(Attacker, [WeakVictim, WeakAttacker, BossDamage]()
+			{
+				if (WeakVictim.IsValid()) WeakVictim->ApplyDirectDamage(BossDamage, WeakAttacker.Get());
+			}),
+			FMath::Max(Entry->ImpactTime, 0.01f), false);
+	}
+	else
+	{
+		// İki montaj aynı karede başlar: kurban ölür, saldıran bitirir
+		Victim->DieByFinisher(Attacker, Entry->VictimMontage);
+	}
 
 	UAbilityTask_PlayMontageAndWait* MontageTask =
 		UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(this, NAME_None, Entry->AttackerMontage);
@@ -308,6 +336,14 @@ void USLFinisherAbility::EndAbility(const FGameplayAbilitySpecHandle Handle,
 {
 	StopAlign();
 	EndCinematic();
+	if (ASLCharacterBase* Boss = HeldBoss.Get())
+	{
+		if (UAbilitySystemComponent* BossASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Boss))
+		{
+			BossASC->RemoveLooseGameplayTag(SLGameplayTags::State_BeingExecuted);
+		}
+	}
+	HeldBoss.Reset();
 	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
 }
 

@@ -195,6 +195,9 @@ private:
 	};
 	FAlignState AlignState;
 	FTimerHandle AlignTimer;
+	FTimerHandle BossImpactTimer;
+	// Ölümcül olmayan infazdaki boss: montaj bitene kadar State.BeingExecuted taşır
+	TWeakObjectPtr<ASLCharacterBase> HeldBoss;
 
 	// Bu karakterin son bitirici zamanı (yetenek örneğinde tutulur)
 	float LastFinisherTime = -1000.f;

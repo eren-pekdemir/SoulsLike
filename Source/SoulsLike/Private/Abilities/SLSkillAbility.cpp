@@ -1,4 +1,4 @@
-// Fill out your copyright notice in the Description page of Project Settings.
+﻿// Fill out your copyright notice in the Description page of Project Settings.
 
 
 #include "Abilities/SLSkillAbility.h"
@@ -21,6 +21,7 @@ bool USLSkillAbility::CanActivateAbility(const FGameplayAbilitySpecHandle Handle
 	if (!Super::CanActivateAbility(Handle, ActorInfo, SourceTags, TargetTags, OptionalRelevantTags)) return false;
 
 	const UAbilitySystemComponent* ASC = ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr;
+	if (!bUsesFocus) return true;
 	return ASC && ASC->GetNumericAttribute(USLAttributeSet::GetFocusAttribute()) >= FocusCost;
 }
 
@@ -34,18 +35,27 @@ void USLSkillAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
 	UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo();
 	AActor* Avatar = GetAvatarActorFromActorInfo();
 
-	const float Focus = ASC->GetNumericAttribute(USLAttributeSet::GetFocusAttribute());
-	ASC->SetNumericAttributeBase(USLAttributeSet::GetFocusAttribute(), FMath::Max(Focus - FocusCost, 0.f));
-	if (ASLCharacterBase* Character = Cast<ASLCharacterBase>(Avatar)) Character->MarkFocusSpent();
+	if (bUsesFocus)
+	{
+		const float Focus = ASC->GetNumericAttribute(USLAttributeSet::GetFocusAttribute());
+		ASC->SetNumericAttributeBase(USLAttributeSet::GetFocusAttribute(), FMath::Max(Focus - FocusCost, 0.f));
+		if (ASLCharacterBase* Character = Cast<ASLCharacterBase>(Avatar)) Character->MarkFocusSpent();
+	}
 
-	ASC->AddLooseGameplayTag(SLGameplayTags::State_Invulnerable);
-	bInvulnerable = true;
+	if (bInvulnerable)
+	{
+		ASC->AddLooseGameplayTag(SLGameplayTags::State_Invulnerable);
+		bInvulnerableActive = true;
+	}
 
 	if (USLCombatComponent* Combat = Avatar->FindComponentByClass<USLCombatComponent>())
 	{
 		TraceBeganHandle = Combat->OnWeaponTraceBegan.AddUObject(this, &USLSkillAbility::SpawnSkillSlash);
 	}
-	if (USLCombatMomentSubsystem* Moments = USLCombatMomentSubsystem::Get(Avatar))
+	// Ekran çakması ve kamera itmesi oyuncunun anı: düşman skilinde yalnızca parıltı ve kesik
+	const APawn* Pawn = Cast<APawn>(Avatar);
+	USLCombatMomentSubsystem* Moments = USLCombatMomentSubsystem::Get(Avatar);
+	if (Moments && Pawn && Pawn->IsPlayerControlled())
 	{
 		Moments->PlaySkillMoment(Avatar);
 	}
@@ -54,13 +64,13 @@ void USLSkillAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
 void USLSkillAbility::EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
 	const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled)
 {
-	if (bInvulnerable)
+	if (bInvulnerableActive)
 	{
 		if (UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo())
 		{
 			ASC->RemoveLooseGameplayTag(SLGameplayTags::State_Invulnerable);
 		}
-		bInvulnerable = false;
+		bInvulnerableActive = false;
 	}
 	if (AActor* Avatar = GetAvatarActorFromActorInfo())
 	{

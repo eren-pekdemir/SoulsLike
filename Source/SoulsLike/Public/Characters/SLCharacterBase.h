@@ -42,6 +42,12 @@ public:
 	virtual void HandleDamage(float Damage, AActor* DamageInstigator);
 	bool IsDead() const;
 
+	// Açıksa vuruşlar can ve gard yer ama vurulma tepkisi (irkilme) oynamaz (boss)
+	virtual bool HasHyperArmor() const { return false; }
+
+	// Etkisiz hasar: canı doğrudan düşürür ve hasar tepkisini çalıştırır (boss bitirici hasarı)
+	void ApplyDirectDamage(float Damage, AActor* DamageInstigator);
+
 	// Bitirici: can ne olursa olsun ölür, verilen montajla
 	void DieByFinisher(AActor* Killer, UAnimMontage* VictimMontage);
 
@@ -52,6 +58,7 @@ public:
 	bool IsBlockingAgainst(const AActor* Attacker) const;
 
 	float GetHealth() const;
+	float GetMaxHealth() const;
 
 	// Odak ekle (yalnızca oyuncu): vuruş, gard kırma, parry
 	void AddFocus(float Amount);
@@ -72,7 +79,7 @@ public:
 	
 	void ApplyHitStop(float Duration);
 	
-	ESLHitResult ResolveHit(AActor* Attacker, ESLAttackType Type);
+	ESLHitResult ResolveHit(AActor* Attacker, ESLAttackType Type, bool bUnblockable = false);
 
 	UMotionWarpingComponent* GetMotionWarping() const { return MotionWarping; }
 

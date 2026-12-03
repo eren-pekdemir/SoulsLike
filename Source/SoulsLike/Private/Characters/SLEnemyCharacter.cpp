@@ -77,6 +77,8 @@ void ASLEnemyCharacter::BeginPlay()
 	{
 		Status->SetEnemy(this);
 	}
+	// Boss'un barı ekranın altında (oyuncu HUD'u): kafa üstü bar çift olmasın
+	if (IsBoss()) StatusWidget->SetVisibility(false);
 	if (USLLockDotWidget* Dot = Cast<USLLockDotWidget>(LockDotWidget->GetUserWidgetObject()))
 	{
 		Dot->SetOwnerActor(this);

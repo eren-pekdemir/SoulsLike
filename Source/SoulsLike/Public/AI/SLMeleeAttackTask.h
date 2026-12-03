@@ -7,12 +7,15 @@
 #include "SLMeleeAttackTask.generated.h"
 
 class AAIController;
+class ACharacter;
 
 UENUM()
 enum class ESLAttackPhase : uint8
 {
 	Approach,   // menzil dışında: saldırı menziline yürü
-	Attacking   // yetenek oynuyor
+	Attacking,  // yetenek oynuyor
+	Gap,        // seri: halkalar arası kısa bekleme, hedefe döner
+	Opening     // seri bitti: savunmasız süre (State.Opening), yerinde durur
 };
 
 USTRUCT()
@@ -50,6 +53,16 @@ struct FSLMeleeAttackInstanceData
 
 	UPROPERTY()
 	float SavedWalkSpeed = 0.f;
+
+	// Seri (boss): MoveSet'teki indeks, oynayan halka, son halkanın teması
+	UPROPERTY()
+	int32 StringIndex = INDEX_NONE;
+
+	UPROPERTY()
+	int32 LinkIndex = 0;
+
+	UPROPERTY()
+	bool bLastLinkContact = false;
 };
 
 /**
@@ -74,4 +87,10 @@ struct SOULSLIKE_API FSLMeleeAttackTask : public FStateTreeAIActionTaskBase
 private:
 	static EStateTreeRunStatus TickApproach(FInstanceDataType& Data, float Distance);
 	static EStateTreeRunStatus TickAttacking(FInstanceDataType& Data);
+
+	// Seri yolu (beyinde MoveSet varsa)
+	static EStateTreeRunStatus EnterString(FInstanceDataType& Data, ACharacter* Character, float Distance);
+	static EStateTreeRunStatus TickStringAttacking(FInstanceDataType& Data);
+	static EStateTreeRunStatus TickStringGap(FInstanceDataType& Data, float DeltaTime);
+	static EStateTreeRunStatus FinishLink(FInstanceDataType& Data);
 };

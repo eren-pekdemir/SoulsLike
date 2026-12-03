@@ -12,6 +12,10 @@
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "UI/SLStatBarWidget.h"
+#include "UI/SLBossBarWidget.h"
+#include "AI/SLEnemyBrainComponent.h"
+#include "Characters/SLEnemyCharacter.h"
+#include "EngineUtils.h"
 
 namespace
 {
@@ -29,6 +33,8 @@ namespace
 	const FLinearColor HudFocusReady(0.95f, 0.72f, 0.2f);
 	const FLinearColor HudFocusFull(1.f, 0.95f, 0.75f);
 	constexpr float HudFocusReadyRatio = 0.5f;
+	constexpr float HudBossBottomOffset = 70.f;
+	constexpr float HudBossSearchInterval = 0.5f;
 
 	float HudRatio(const UAbilitySystemComponent* ASC, const FGameplayAttribute& Value, const FGameplayAttribute& Max)
 	{
@@ -70,11 +76,38 @@ void USLPlayerHUDWidget::BuildTree()
 	FocusBar->Setup(HudFocusSize, HudFocusDim, HudTrailColor);
 	UVerticalBoxSlot* FocusSlot = Column->AddChildToVerticalBox(FocusBar);
 	FocusSlot->SetPadding(FMargin(0.f, HudBarGap, 0.f, 0.f));
+
+	// Boss barı: altta ortada, boss savaşa girene kadar görünmez
+	BossBar = WidgetTree->ConstructWidget<USLBossBarWidget>(USLBossBarWidget::StaticClass(), TEXT("BossBar"));
+	UCanvasPanelSlot* BossSlot = Canvas->AddChildToCanvas(BossBar);
+	BossSlot->SetAnchors(FAnchors(0.5f, 1.f));
+	BossSlot->SetAlignment(FVector2D(0.5f, 1.f));
+	BossSlot->SetPosition(FVector2D(0.f, -HudBossBottomOffset));
+	BossSlot->SetAutoSize(true);
+}
+
+void USLPlayerHUDWidget::UpdateBossBar(float DeltaTime)
+{
+	if (!BossBar || BossBar->HasBoss()) return;
+	BossSearchCooldown -= DeltaTime;
+	if (BossSearchCooldown > 0.f) return;
+	BossSearchCooldown = HudBossSearchInterval;
+
+	for (TActorIterator<ASLEnemyCharacter> It(GetWorld()); It; ++It)
+	{
+		const USLEnemyBrainComponent* Brain = It->GetBrain();
+		if (It->IsBoss() && !It->IsDead() && Brain && Brain->HasEngaged())
+		{
+			BossBar->SetBoss(*It, It->GetBossName());
+			return;
+		}
+	}
 }
 
 void USLPlayerHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
+	UpdateBossBar(InDeltaTime);
 
 	const UAbilitySystemComponent* ASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(GetOwningPlayerPawn());
 	if (!ASC) return;

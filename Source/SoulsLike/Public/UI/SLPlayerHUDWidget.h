@@ -7,6 +7,7 @@
 #include "SLPlayerHUDWidget.generated.h"
 
 class USLStatBarWidget;
+class USLBossBarWidget;
 
 /**
  * Oyuncunun ekranı: sol üstte can ve stamina. Sade, dövüşü kapatmayan bir görünüm.
@@ -27,4 +28,9 @@ private:
 	UPROPERTY() TObjectPtr<USLStatBarWidget> HealthBar;
 	UPROPERTY() TObjectPtr<USLStatBarWidget> StaminaBar;
 	UPROPERTY() TObjectPtr<USLStatBarWidget> FocusBar;
+	UPROPERTY() TObjectPtr<USLBossBarWidget> BossBar;
+
+	// Savaşa giren bossu arar (yarım saniyede bir), bulunca boss barına verir
+	void UpdateBossBar(float DeltaTime);
+	float BossSearchCooldown = 0.f;
 };

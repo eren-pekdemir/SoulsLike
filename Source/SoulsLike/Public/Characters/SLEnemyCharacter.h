@@ -37,6 +37,13 @@ public:
 	// Beyin kaçmadan hemen önce yönü verir (dünya, yatay)
 	void SetDodgeDirection(const FVector& Direction) { PendingDodgeDirection = Direction.GetSafeNormal2D(); }
 
+	virtual bool HasHyperArmor() const override { return bHyperArmor; }
+
+	// Boss: bitirici öldürmez, MaxHealth'in bu oranı kadar hasar verir (0 = normal düşman)
+	bool IsBoss() const { return BossFinisherDamageFraction > 0.f; }
+	float GetBossFinisherDamageFraction() const { return BossFinisherDamageFraction; }
+	const FText& GetBossName() const { return BossName; }
+
 protected:
 	// Savaş kararları: saldırı listesi, kişilik, bekleme süreleri
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "AI")
@@ -75,6 +82,17 @@ protected:
 	// Yapay zekâ gelene kadar test için: düşman oyun başında bloğa girer ve hiç bırakmaz
 	UPROPERTY(EditAnywhere, Category = "Debug")
 	bool bDebugAlwaysBlock = false;
+
+	// Süper zırh: vuruşla irkilmez; yalnızca parry, gard kırılması ya da açılış penceresi durdurur
+	UPROPERTY(EditDefaultsOnly, Category = "Boss")
+	bool bHyperArmor = false;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Boss", meta = (ClampMin = "0", ClampMax = "1"))
+	float BossFinisherDamageFraction = 0.f;
+
+	// Boss barında görünen ad
+	UPROPERTY(EditDefaultsOnly, Category = "Boss")
+	FText BossName;
 
 private:
 	void DebugReblock();

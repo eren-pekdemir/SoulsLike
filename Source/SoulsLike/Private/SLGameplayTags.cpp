@@ -5,6 +5,13 @@ namespace SLGameplayTags
 	UE_DEFINE_GAMEPLAY_TAG(State_Attacking, "State.Attacking");
 	UE_DEFINE_GAMEPLAY_TAG(State_Dodging, "State.Dodging");
 	UE_DEFINE_GAMEPLAY_TAG(State_Invulnerable, "State.Invulnerable");
+	// Boss seri sonu savunmasız süre
+	UE_DEFINE_GAMEPLAY_TAG(State_Opening, "State.Opening");
+	// Boss faz geçişi oynuyor (dokunulmaz, meşgul)
+	UE_DEFINE_GAMEPLAY_TAG(State_PhaseShift, "State.PhaseShift");
+	// Ölümcül olmayan bitirici (boss) sürüyor: kurban yerinde kalır
+	UE_DEFINE_GAMEPLAY_TAG(State_BeingExecuted, "State.BeingExecuted");
+	UE_DEFINE_GAMEPLAY_TAG(Event_Boss_PhaseChange, "Event.Boss.PhaseChange");
 	UE_DEFINE_GAMEPLAY_TAG(State_Window_Cancel, "State.Window.Cancel");
 	UE_DEFINE_GAMEPLAY_TAG(State_Dead, "State.Dead");
 	UE_DEFINE_GAMEPLAY_TAG(State_Blocking, "State.Blocking");

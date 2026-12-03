@@ -42,8 +42,18 @@ public:
 	virtual bool OpensCancelWindowEarly() const override { return false; }
 
 	float GetFocusCost() const { return FocusCost; }
+	bool UsesFocus() const { return bUsesFocus; }
+	bool GrantsInvulnerability() const { return bInvulnerable; }
 
 protected:
+	// Kapalıysa Focus istemez ve harcamaz (düşman skilleri bekleme süresiyle çalışır)
+	UPROPERTY(EditDefaultsOnly, Category = "Skill")
+	bool bUsesFocus = true;
+
+	// Kapalıysa hamle boyunca dokunulmazlık yok (düşman skilleri vurulabilir)
+	UPROPERTY(EditDefaultsOnly, Category = "Skill")
+	bool bInvulnerable = true;
+
 	// Gereken ve harcanan Focus (bar 0..100)
 	UPROPERTY(EditDefaultsOnly, Category = "Skill", meta = (ClampMin = "0"))
 	float FocusCost = 50.f;
@@ -62,5 +72,5 @@ private:
 	void SpawnSkillSlash();
 
 	FDelegateHandle TraceBeganHandle;
-	bool bInvulnerable = false;
+	bool bInvulnerableActive = false;
 };
