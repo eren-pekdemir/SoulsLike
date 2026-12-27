@@ -4,5 +4,6 @@
 !/.gitattributes
 !/Source/
 !/Config/
+!/README.md
 !/docs/
 !/SoulsLike.uproject
