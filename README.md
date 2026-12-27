@@ -2,6 +2,8 @@
 
 A third-person sword combat prototype in **Unreal Engine 5.8 and C++**: one player, enemies that read your attacks, and a two-phase boss. It is a vertical slice focused on how melee combat feels. There is no inventory, levelling or open world.
 
+![Boss fight: parries, a red attack and the finishing blow](docs/media/boss-fight.webp)
+
 ![Unreal Engine 5.8](https://img.shields.io/badge/Unreal%20Engine-5.8-0E1128?logo=unrealengine)
 ![C++](https://img.shields.io/badge/C%2B%2B-gameplay-00599C?logo=cplusplus)
 
