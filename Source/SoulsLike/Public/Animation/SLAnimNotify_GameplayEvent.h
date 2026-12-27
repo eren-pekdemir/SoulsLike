@@ -7,9 +7,6 @@
 #include "Animation/AnimNotifies/AnimNotify.h"
 #include "SLAnimNotify_GameplayEvent.generated.h"
 
-/**
- * 
- */
 UCLASS()
 class SOULSLIKE_API USLAnimNotify_GameplayEvent : public UAnimNotify
 {

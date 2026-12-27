@@ -41,12 +41,15 @@ bool FSLDodgeAfterWindowIsStep::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSLDodgeRollNeverChains, "SoulsLike.Dodge.Rules.RollNeverChainsToRoll",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSLDodgeRollChainsToRoll, "SoulsLike.Dodge.Rules.RollChainsToRoll",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-bool FSLDodgeRollNeverChains::RunTest(const FString& Parameters)
+bool FSLDodgeRollChainsToRoll::RunTest(const FString& Parameters)
 {
-	TestTrue(TEXT("taklanın ardından adım"),
-		SLDodgeRules::ChooseMove(ESLDodgeMove::Roll, 5.f, 5.1f, DodgeTestWindow) == ESLDodgeMove::Step);
+	// Shift'e art arda basıldıkça takla sürer; ara verince yine adımla başlar
+	TestTrue(TEXT("taklanın hemen ardından yine takla"),
+		SLDodgeRules::ChooseMove(ESLDodgeMove::Roll, 5.f, 5.1f, DodgeTestWindow) == ESLDodgeMove::Roll);
+	TestTrue(TEXT("ara verince adım"),
+		SLDodgeRules::ChooseMove(ESLDodgeMove::Roll, 5.f, 6.f, DodgeTestWindow) == ESLDodgeMove::Step);
 	return true;
 }
 
@@ -85,6 +88,42 @@ bool FSLDodgeSettingsShape::RunTest(const FString& Parameters)
 	TestTrue(TEXT("zincir penceresi var"), Feel->RollChainWindow > 0.f);
 	TestEqual(TEXT("hayalet yok"), Feel->GhostCount, 0);
 	TestFalse(TEXT("toz efekti atanmış"), Feel->DashDustEffect.IsNull());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSLDodgeRollFaces, "SoulsLike.Dodge.Rules.RollFacesMoveDirectionEvenLocked",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FSLDodgeRollFaces::RunTest(const FString& Parameters)
+{
+	// Kilitliyken de takla gittiği yöne atılır (takla animasyonu ileri yuvarlanır); adım hedefe bakar
+	TestTrue(TEXT("kilitsiz adım yöne döner"), SLDodgeRules::FacesMoveDirection(false, false));
+	TestTrue(TEXT("kilitli takla yöne döner"), SLDodgeRules::FacesMoveDirection(true, true));
+	TestFalse(TEXT("kilitli adım hedefe bakar"), SLDodgeRules::FacesMoveDirection(true, false));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSLDodgeRollRate, "SoulsLike.Dodge.Rules.RollAnimTravelFitsRoll",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FSLDodgeRollRate::RunTest(const FString& Parameters)
+{
+	// Animasyonun yuvarlanan kısmı (ilk %75) hareket süresine sığar; kalkış hareket bitince oynar
+	TestEqual(TEXT("yuvarlanma kısmı sığar"), SLDodgeRules::RollMontageRate(1.33f, 0.7f, 0.75f), 1.33f * 0.75f / 0.7f, 0.001f);
+	TestEqual(TEXT("süre yoksa normal hız"), SLDodgeRules::RollMontageRate(1.33f, 0.f, 0.75f), 1.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSLDodgeRollEase, "SoulsLike.Dodge.Rules.RollSlowsDownAtEnd",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FSLDodgeRollEase::RunTest(const FString& Parameters)
+{
+	// Takla hızı sonda yavaşlar (birden durmaz); ortalama 1 = toplam mesafe değişmez
+	const TArray<FVector2f> Keys = SLDodgeRules::RollStrengthKeys();
+	if (!TestTrue(TEXT("en az iki anahtar, 0'dan 1'e"), Keys.Num() >= 2 && Keys[0].X == 0.f && Keys.Last().X == 1.f)) return false;
+	float Area = 0.f;
+	for (int32 i = 1; i < Keys.Num(); ++i) Area += (Keys[i].X - Keys[i - 1].X) * 0.5f * (Keys[i].Y + Keys[i - 1].Y);
+	TestEqual(TEXT("ortalama güç 1"), Area, 1.f, 0.01f);
+	TestTrue(TEXT("başta hızlı"), Keys[0].Y > 1.f);
+	TestTrue(TEXT("sonda yavaş"), Keys.Last().Y < 0.5f);
 	return true;
 }
 

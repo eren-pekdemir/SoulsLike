@@ -3,6 +3,7 @@
 
 #include "Combat/SLGhostTrailActor.h"
 
+#include "Combat/SLFeedbackFX.h"
 #include "Combat/SLCombatFeelSettings.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -42,7 +43,7 @@ ASLGhostTrailActor* ASLGhostTrailActor::SpawnFrom(ACharacter* Source)
 
 void ASLGhostTrailActor::CopyFrom(ACharacter* Source)
 {
-	UMaterialInterface* Material = GetDefault<USLCombatFeelSettings>()->GhostMaterial.LoadSynchronous();
+	UMaterialInterface* Material = SLFeedbackFX::LoadKept(GetDefault<USLCombatFeelSettings>()->GhostMaterial);
 	if (!Material) return;
 
 	TArray<USkeletalMeshComponent*> Meshes;

@@ -5,6 +5,7 @@
 
 #include "AIController.h"
 #include "AI/SLAttackTokenSubsystem.h"
+#include "AI/SLBossRules.h"
 #include "AI/SLEnemyBrainComponent.h"
 #include "DrawDebugHelpers.h"
 #include "GameFramework/Character.h"
@@ -128,6 +129,13 @@ bool FSLCombatMovementTask::Update(FInstanceDataType& Data, float DeltaTime)
 		return true;
 	}
 
+	// Deneme döngüsü: yerinde bekle, sıradaki seriyi aynı noktadan başlat
+	if (Brain && Brain->IsTestLoopActive())
+	{
+		Controller->StopMovement();
+		return false;
+	}
+
 	const FVector MyLoc = Character->GetActorLocation();
 	const FVector TargetLoc = Data.Target->GetActorLocation();
 	FVector FromTarget = MyLoc - TargetLoc;
@@ -140,10 +148,13 @@ bool FSLCombatMovementTask::Update(FInstanceDataType& Data, float DeltaTime)
 	const USLAttackTokenSubsystem* Tokens = USLAttackTokenSubsystem::Get(Character);
 	const AActor* Attacker = Tokens ? Tokens->FindOtherHolder(Character) : nullptr;
 	Data.ActiveDistance = Data.DesiredDistance + (Attacker ? Data.WaitingExtraDistance : 0.f);
+	// Sersemlikten toparlanıyor: saldırmadan önce uzakta bekler, yaklaşması saldırının habercisi olur
+	const bool bKeepAway = Brain && Brain->IsKeepingDistance();
+	if (bKeepAway) Data.ActiveDistance = FMath::Max(Data.ActiveDistance, Brain->GetRecoveryKeepDistance());
 
 	// Mesafe kuralları zamanlayıcıdan önce gelir
 	const bool bTooFar = Dist > Data.ActiveDistance + Data.DistanceTolerance;
-	const bool bTooClose = Dist < Data.TooCloseDistance;
+	const bool bTooClose = Dist < (bKeepAway ? Data.ActiveDistance - Data.DistanceTolerance : Data.TooCloseDistance);
 
 	if (bTooFar)
 	{
@@ -160,7 +171,7 @@ bool FSLCombatMovementTask::Update(FInstanceDataType& Data, float DeltaTime)
 		const bool bWasRepositioning = Data.Mode == ESLCombatMoveMode::Approach || Data.Mode == ESLCombatMoveMode::Retreat;
 		if (bWasRepositioning || Data.ModeTimeLeft <= 0.f)
 		{
-			ChooseIdleMode(Data);
+			ChooseIdleMode(Data, Brain && Brain->HasMoveSet());
 		}
 		if (Attacker)
 		{
@@ -202,9 +213,10 @@ bool FSLCombatMovementTask::Update(FInstanceDataType& Data, float DeltaTime)
 	return false;
 }
 
-void FSLCombatMovementTask::ChooseIdleMode(FInstanceDataType& Data)
+void FSLCombatMovementTask::ChooseIdleMode(FInstanceDataType& Data, bool bBoss)
 {
-	if (FMath::FRand() < Data.PauseChance)
+	// Boss beklerken dikilmez: hep dolaşır
+	if (SLBossRules::ShouldPauseWhileWaiting(bBoss, Data.PauseChance, FMath::FRand()))
 	{
 		Data.Mode = ESLCombatMoveMode::Pause;
 		Data.ModeTimeLeft = RandomIn(Data.PauseDuration);
@@ -290,7 +302,7 @@ void FSLCombatMovementTask::DrawDebug(const FInstanceDataType& Data, float Dist)
 		const int32 ReactionIndex = FMath::Clamp(static_cast<int32>(Brain->GetReaction()), 0, 3);
 		BrainText = Brain->IsBusy()
 			? FString(TEXT("mesgul (sendeleme/vurulma)"))
-			: FString::Printf(TEXT("saldiri %.1fs  jeton %s  tepki %s"), Brain->GetTimeUntilNextAttack(),
+			: FString::Printf(TEXT("saldiri %.1fs  jeton %s  tepki %s"), Brain->GetSecondsUntilNextAttack(),
 				bTokenFree ? TEXT("bos") : TEXT("dolu"), ReactionNames[ReactionIndex]);
 	}
 	const FString Text = FString::Printf(TEXT("%s  %.0f cm  %.1fs\n%s"),

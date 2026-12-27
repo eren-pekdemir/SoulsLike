@@ -10,24 +10,20 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
+#include "Engine/Texture2D.h"
 #include "UI/SLStatBarWidget.h"
+#include "UI/SLHudStyle.h"
 
 namespace
 {
-	const FVector2D BossBarHealthSize(600.f, 10.f);
-	const FVector2D BossBarGuardSize(600.f, 4.f);
-	const FLinearColor BossBarHealthColor(0.5f, 0.04f, 0.03f);
-	const FLinearColor BossBarGuardColor(0.85f, 0.65f, 0.25f);
-	const FLinearColor BossBarTrailColor(0.9f, 0.75f, 0.6f, 0.9f);
-	constexpr float BossBarNameGap = 4.f;
+	// PBZ tarzı: ince, uzun, sade. Ad küçük ve aralıklı; Sha Chi soldan sağa dolu, fırça dokulu, sağdan sola erir.
+	const FVector2D BossBarHealthSize(520.f, 8.f);
+	const FVector2D BossBarGuardSize(520.f, 8.f);
+	constexpr float BossBarNameGap = 5.f;
+	constexpr float BossBarGuardGap = 3.f;
 	constexpr float BossBarFadeSpeed = 2.f;   // opaklık / sn
-	constexpr int32 BossBarNameSize = 16;
-
-	float BossBarRatio(const UAbilitySystemComponent* ASC, const FGameplayAttribute& Value, const FGameplayAttribute& Max)
-	{
-		const float MaxValue = ASC->GetNumericAttribute(Max);
-		return MaxValue > 0.f ? ASC->GetNumericAttribute(Value) / MaxValue : 0.f;
-	}
+	constexpr int32 BossBarNameSize = 12;
+	constexpr int32 BossBarNameSpacing = 180;
 }
 
 TSharedRef<SWidget> USLBossBarWidget::RebuildWidget()
@@ -47,19 +43,25 @@ void USLBossBarWidget::BuildTree()
 	NameText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("BossName"));
 	FSlateFontInfo Font = NameText->GetFont();
 	Font.Size = BossBarNameSize;
+	Font.LetterSpacing = BossBarNameSpacing;
 	NameText->SetFont(Font);
-	NameText->SetColorAndOpacity(FSlateColor(FLinearColor(0.92f, 0.88f, 0.8f)));
+	NameText->SetColorAndOpacity(FSlateColor(SLHudStyle::NameText));
+	NameText->SetShadowOffset(FVector2D(1.f, 1.f));
+	NameText->SetShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.8f));
 	UVerticalBoxSlot* NameSlot = Column->AddChildToVerticalBox(NameText);
 	NameSlot->SetPadding(FMargin(0.f, 0.f, 0.f, BossBarNameGap));
 
 	HealthBar = WidgetTree->ConstructWidget<USLStatBarWidget>(USLStatBarWidget::StaticClass(), TEXT("BossHealth"));
-	HealthBar->Setup(BossBarHealthSize, BossBarHealthColor, BossBarTrailColor);
+	UTexture2D* BarTexture = LoadObject<UTexture2D>(nullptr, SLHudStyle::BarTexturePath);
+	HealthBar->Setup(BossBarHealthSize, SLHudStyle::Health, SLHudStyle::Trail);
+	HealthBar->SetFillTexture(BarTexture);
 	Column->AddChildToVerticalBox(HealthBar);
 
 	GuardBar = WidgetTree->ConstructWidget<USLStatBarWidget>(USLStatBarWidget::StaticClass(), TEXT("BossGuard"));
-	GuardBar->Setup(BossBarGuardSize, BossBarGuardColor, BossBarTrailColor);
+	GuardBar->Setup(BossBarGuardSize, SLHudStyle::ShaChi, SLHudStyle::Trail);
+	GuardBar->SetFillTexture(BarTexture);
 	UVerticalBoxSlot* GuardSlot = Column->AddChildToVerticalBox(GuardBar);
-	GuardSlot->SetPadding(FMargin(0.f, BossBarNameGap, 0.f, 0.f));
+	GuardSlot->SetPadding(FMargin(0.f, BossBarGuardGap, 0.f, 0.f));
 
 	SetRenderOpacity(0.f);
 }
@@ -83,10 +85,12 @@ void USLBossBarWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 	if (!ASC) return;
 	if (HealthBar)
 	{
-		HealthBar->SetPercent(BossBarRatio(ASC, USLAttributeSet::GetHealthAttribute(), USLAttributeSet::GetMaxHealthAttribute()));
+		HealthBar->SetPercent(SLHudStyle::AttributeRatio(*ASC, USLAttributeSet::GetHealthAttribute(), USLAttributeSet::GetMaxHealthAttribute()));
 	}
 	if (GuardBar)
 	{
-		GuardBar->SetPercent(BossBarRatio(ASC, USLAttributeSet::GetGuardAttribute(), USLAttributeSet::GetMaxGuardAttribute()));
+		const float Guard = SLHudStyle::AttributeRatio(*ASC, USLAttributeSet::GetGuardAttribute(), USLAttributeSet::GetMaxGuardAttribute());
+		GuardBar->SetPercent(Guard);
+		GuardBar->SetFillColor(SLHudStyle::ShaChiColor(Guard, Target->IsExhausted(), GetWorld()->GetRealTimeSeconds()));
 	}
 }

@@ -100,4 +100,65 @@ bool FSLBossRulesFinisher::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSLBossRulesKeepCombo, "SoulsLike.Boss.Rules.ComboContinuesOnlyInReach", BossRulesTestFlags)
+bool FSLBossRulesKeepCombo::RunTest(const FString& Parameters)
+{
+	// Iskalasa da kombo sürer: oyuncu erişimdeyse ona dönüp sonraki adımı vurur...
+	TestTrue(TEXT("yakında: devam"), SLBossRules::ShouldContinueCombo(300.f, 600.f));
+	TestTrue(TEXT("tam sınırda: devam"), SLBossRules::ShouldContinueCombo(600.f, 600.f));
+	// ...uzaklaştıysa havayı kesmez: kalan adımları bırakır, yaklaşıp serinin sonraki halkasına geçer
+	TestFalse(TEXT("uzakta: bırak"), SLBossRules::ShouldContinueCombo(900.f, 600.f));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSLBossLinkColor, "SoulsLike.Boss.Rules.LinkColorOverride", BossRulesTestFlags)
+bool FSLBossLinkColor::RunTest(const FString& Parameters)
+{
+	TestTrue(TEXT("dizi rengi geçerli"), ResolveLinkColor(true, ESLAttackColor::Red, ESLAttackColor::None) == ESLAttackColor::Red);
+	TestTrue(TEXT("dizi renksiz yapabilir"), ResolveLinkColor(true, ESLAttackColor::None, ESLAttackColor::Blue) == ESLAttackColor::None);
+	TestTrue(TEXT("ezmezse yeteneğin rengi"), ResolveLinkColor(false, ESLAttackColor::Red, ESLAttackColor::Blue) == ESLAttackColor::Blue);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSLBossEndLinkEarly, "SoulsLike.Boss.Rules.EndLinkEarlyInCancelWindow", BossRulesTestFlags)
+bool FSLBossEndLinkEarly::RunTest(const FString& Parameters)
+{
+	// Vuruşlar bitti ve iptal penceresi kısa bir süredir açık: toparlanma kuyruğu beklenmez
+	TestTrue(TEXT("pencere yeterince açık: bitir"), ShouldEndLinkEarly(true, true, false, 0.25f, 0.2f));
+	TestFalse(TEXT("pencere yeni açıldı: vuruş okunsun"), ShouldEndLinkEarly(true, true, false, 0.1f, 0.2f));
+	TestFalse(TEXT("pencere kapalı"), ShouldEndLinkEarly(true, false, false, 1.f, 0.2f));
+	TestFalse(TEXT("kombo adımları sürüyor"), ShouldEndLinkEarly(false, true, false, 1.f, 0.2f));
+	// Skill 6: iptal penceresi ikinci kesikle çakışıyor, kılıç inmeden kesiliyordu
+	TestFalse(TEXT("kılıç izi açık: vuruş bitsin"), ShouldEndLinkEarly(true, true, true, 1.f, 0.2f));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSLBossNeverPauses, "SoulsLike.Boss.Rules.BossNeverPausesWhileWaiting", BossRulesTestFlags)
+bool FSLBossNeverPauses::RunTest(const FString& Parameters)
+{
+	TestFalse(TEXT("boss beklerken dikilmez"), ShouldPauseWhileWaiting(true, 1.f, 0.f));
+	TestTrue(TEXT("sıradan düşman zar tutarsa durur"), ShouldPauseWhileWaiting(false, 0.3f, 0.1f));
+	TestFalse(TEXT("sıradan düşman zar tutmazsa dolaşır"), ShouldPauseWhileWaiting(false, 0.3f, 0.5f));
+	return true;
+}
+
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSLBossCloseInAfterRetreat, "SoulsLike.Boss.Rules.CloseInAfterRetreat", BossRulesTestFlags)
+bool FSLBossCloseInAfterRetreat::RunTest(const FString& Parameters)
+{
+	TArray<FStringCandidate> Candidates;
+	FStringCandidate& Plain = Candidates.AddDefaulted_GetRef();
+	Plain.Index = 0; Plain.MinRange = 0.f; Plain.MaxRange = 220.f; Plain.Weight = 1.f; Plain.PhaseMask = 0b11;
+	FStringCandidate& Closer = Candidates.AddDefaulted_GetRef();
+	Closer.Index = 1; Closer.MinRange = 300.f; Closer.MaxRange = 600.f; Closer.Weight = 0.5f; Closer.PhaseMask = 0b11;
+	Closer.CooldownUntil = 10.f; Closer.bGapCloser = true;
+
+	// Geri sekmeden sonra uzaktayız: atılma skili bekleme süresinde olsa da gelir
+	TestEqual(TEXT("sekmeden sonra atılma skili"), ChooseString(Candidates, 900.f, 5.f, 1, INDEX_NONE, 0.35f, 350.f, 0.1f, true), 1);
+	TestEqual(TEXT("normalde bekleme süresine uyar"), ChooseString(Candidates, 900.f, 5.f, 1, INDEX_NONE, 0.35f, 350.f, 0.1f, false), (int32)INDEX_NONE);
+	// Atılma skili uymuyorsa (çok yakın) normal seçime döner
+	TestEqual(TEXT("uygun atılma yoksa normal"), ChooseString(Candidates, 100.f, 5.f, 1, INDEX_NONE, 0.35f, 350.f, 0.1f, true), 0);
+	return true;
+}
+
 #endif

@@ -1,11 +1,18 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 
-#include "Public/Characters/SLEnemyCharacter.h"
+#include "Characters/SLEnemyCharacter.h"
 
 #include "AbilitySystemComponent.h"
 #include "AI/SLAIController.h"
+#include "AI/SLBossPhaseComponent.h"
 #include "AI/SLEnemyBrainComponent.h"
+#include "Combat/SLFeedbackFX.h"
+#include "Combat/SLHitPolish.h"
+#include "Combat/SLMusicSubsystem.h"
+#include "Combat/SLCinematicSubsystem.h"
+#include "Combat/SLPresentationSettings.h"
+#include "Sound/SoundBase.h"
 #include "Components/WidgetComponent.h"
 #include "UI/SLEnemyStatusWidget.h"
 #include "UI/SLLockDotWidget.h"
@@ -13,9 +20,9 @@
 #include "SLGameplayTags.h"
 #include "Engine/Engine.h"
 #include "TimerManager.h"
+#include "SoulsLike.h"
 
 
-// Sets default values
 ASLEnemyCharacter::ASLEnemyCharacter()
 {
 	// Set this character to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
@@ -65,7 +72,6 @@ void ASLEnemyCharacter::SetCombatFacing(bool bInCombat)
 	Move->MaxWalkSpeed = bInCombat ? CombatWalkSpeed : DefaultWalkSpeed;
 }
 
-// Called when the game starts or when spawned
 void ASLEnemyCharacter::BeginPlay()
 {
 	Super::BeginPlay();
@@ -77,7 +83,7 @@ void ASLEnemyCharacter::BeginPlay()
 	{
 		Status->SetEnemy(this);
 	}
-	// Boss'un barı ekranın altında (oyuncu HUD'u): kafa üstü bar çift olmasın
+	// Boss'un barı ekranın üstünde (oyuncu HUD'u): kafa üstü bar çift olmasın
 	if (IsBoss()) StatusWidget->SetVisibility(false);
 	if (USLLockDotWidget* Dot = Cast<USLLockDotWidget>(LockDotWidget->GetUserWidgetObject()))
 	{
@@ -120,12 +126,42 @@ void ASLEnemyCharacter::Die(AActor* Killer, UAnimMontage* OverrideMontage)
 {
 	Super::Die(Killer, OverrideMontage);
 
+	// Boss düştü: müzik söner, zafer vurgusu
+	if (!PhaseMusic.IsEmpty())
+	{
+		if (USLMusicSubsystem* Music = USLMusicSubsystem::Get(this))
+		{
+			Music->StopMusic();
+			Music->PlayStinger(SLFeedbackFX::LoadKept(DefeatStinger));
+		}
+	}
+	if (IsBoss())
+	{
+		if (USLCinematicSubsystem* Cine = USLCinematicSubsystem::Get(this)) Cine->PlayBossDefeat(this);
+	}
+
 	bCombatFacing = false;
 	GetCharacterMovement()->bUseControllerDesiredRotation = false;
 	Brain->SetComponentTickEnabled(false);
 	if (ASLAIController* AI = Cast<ASLAIController>(GetController()))
 	{
 		AI->HandlePawnDied();
+	}
+}
+
+float ASLEnemyCharacter::GetAttackRateScale() const
+{
+	// İkinci evrede saldırılar hızlanır
+	return Brain && Brain->GetPhase() >= 2 ? GetDefault<USLPresentationSettings>()->Phase2AttackRateScale : 1.f;
+}
+
+void ASLEnemyCharacter::PlayPhaseMusic(int32 Phase) const
+{
+	const int32 Index = SLHitPolish::PhaseTrackIndex(Phase, PhaseMusic.Num());
+	if (Index == INDEX_NONE || IsDead()) return;
+	if (USLMusicSubsystem* Music = USLMusicSubsystem::Get(this))
+	{
+		Music->PlayTrack(SLFeedbackFX::LoadKept(PhaseMusic[Index]));
 	}
 }
 
@@ -155,8 +191,24 @@ void ASLEnemyCharacter::DebugReblock()
 	{
 		FGameplayTagContainer Owned;
 		ASC->GetOwnedGameplayTags(Owned);
-		GEngine->AddOnScreenDebugMessage(-1, 3.f, FColor::Orange,
-			FString::Printf(TEXT("%s bloga giremedi. Tag'ler: %s"), *GetName(), *Owned.ToStringSimple()));
+		UE_LOG(LogSoulsLike, Verbose, TEXT("%s bloga giremedi. Tag'ler: %s"), *GetName(), *Owned.ToStringSimple());
 	}
 }
 
+
+bool ASLEnemyCharacter::IsKeepingDistance() const
+{
+	return Brain && Brain->IsKeepingDistance();
+}
+
+void ASLEnemyCharacter::OnExhaustionRecovered()
+{
+	if (Brain) Brain->NotifyRecoveredFromExhaustion();
+}
+
+float ASLEnemyCharacter::GetHealthFloor() const
+{
+	// Faz 2'si olan boss geçişi görmeden ölmez (eşik sersemleme sırasında geçilse bile)
+	const USLBossPhaseComponent* Phase = FindComponentByClass<USLBossPhaseComponent>();
+	return Phase && !Phase->HasShifted() ? 1.f : 0.f;
+}

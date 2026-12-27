@@ -22,6 +22,14 @@ namespace SLCombat
 		return Angle > 0.f ? ESLHitDirection::Right : ESLHitDirection::Left;
 	}
 
+	// Blok bu açıdan (savunanın yüzüne göre, derece) gelen darbeyi tutar mı: kılıç önden, mermi geniş yaydan
+	constexpr float MeleeBlockHalfAngle = 45.f;
+	constexpr float ProjectileBlockHalfAngle = 115.f;
+	inline bool IsInBlockArc(float AngleFromFacing, bool bProjectile)
+	{
+		return FMath::Abs(AngleFromFacing) <= (bProjectile ? ProjectileBlockHalfAngle : MeleeBlockHalfAngle);
+	}
+
 	// Yöne ait listeden rastgele bir montaj. Liste boşsa nullptr.
 	inline UAnimMontage* PickMontage(ESLHitDirection Direction,
 		const TArray<TObjectPtr<UAnimMontage>>& Front, const TArray<TObjectPtr<UAnimMontage>>& Back,

@@ -16,14 +16,14 @@ struct FSLCameraProfile
 	GENERATED_BODY()
 
 	UPROPERTY(EditAnywhere, meta = (ClampMin = "0"))
-	float ArmLength = 320.f;
+	float ArmLength = 260.f;
 
 	// Kolun ucundaki kayma: Y sağa (karakter ekranın soluna), Z yukarı
 	UPROPERTY(EditAnywhere)
-	FVector SocketOffset = FVector(0.f, 45.f, 55.f);
+	FVector SocketOffset = FVector(0.f, 40.f, 45.f);
 
 	UPROPERTY(EditAnywhere, meta = (ClampMin = "40", ClampMax = "120"))
-	float FieldOfView = 88.f;
+	float FieldOfView = 80.f;
 };
 
 /**
@@ -42,6 +42,9 @@ public:
 	void Kick(float ExtraFieldOfView);
 
 	static USLCameraRigComponent* FindOn(const AActor* Actor);
+
+	const FSLCameraProfile& GetExploreProfile() const { return ExploreProfile; }
+	const FSLCameraProfile& GetLockedProfile() const { return LockedProfile; }
 
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType,
 		FActorComponentTickFunction* ThisTickFunction) override;
@@ -71,6 +74,7 @@ private:
 	bool IsLockedOn() const;
 
 	UPROPERTY() TObjectPtr<USpringArmComponent> SpringArm;
+	mutable TWeakObjectPtr<const class USLLockOnComponent> CachedLock;
 	UPROPERTY() TObjectPtr<UCameraComponent> Camera;
 
 	float LockBlend = 0.f;

@@ -6,17 +6,15 @@
 #include "AbilitySystemComponent.h"
 #include "Abilities/Tasks/AbilityTask_PlayMontageAndWait.h"
 #include "Characters/SLCharacterBase.h"
+#include "Characters/SLMovementHelpers.h"
 #include "Combat/SLCombatFeelSettings.h"
+#include "Combat/SLFeedbackFX.h"
 #include "Combat/SLGhostTrailActor.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
-#include "GameFramework/RootMotionSource.h"
 #include "Animation/AnimInstance.h"
-#include "Components/CapsuleComponent.h"
+#include "Curves/CurveFloat.h"
 #include "Components/SkeletalMeshComponent.h"
-#include "Kismet/GameplayStatics.h"
-#include "NiagaraFunctionLibrary.h"
-#include "NiagaraSystem.h"
 #include "Particles/ParticleSystem.h"
 #include "SLGameplayTags.h"
 #include "TimerManager.h"
@@ -62,21 +60,37 @@ void USLDashAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle, co
 	const float Distance = bRoll ? Feel->RollDistance : (bHasInput ? Feel->DashDistance : Feel->BackstepDistance);
 	const float Duration = FMath::Max(bRoll ? Feel->RollDuration : Feel->DashDuration, 0.05f);
 
-	// Kilitsizken gittiği yöne döner; kilitliyken hedefe bakmaya devam eder (yan/geri atılma)
-	if (bHasInput && !Character->IsStrafing())
+	// Kilitsizken gittiği yöne döner; kilitliyken adımda hedefe bakar (yan/geri atılma), takla ise
+	// gittiği yöne ileri yuvarlanır ve bitene kadar hedefe dönmez
+	UCharacterMovementComponent* Move = Character->GetCharacterMovement();
+	if (bHasInput && SLDodgeRules::FacesMoveDirection(Character->IsStrafing(), bRoll))
 	{
 		Character->SetActorRotation(Dir.Rotation());
+		if (Move->bUseControllerDesiredRotation)
+		{
+			Move->bUseControllerDesiredRotation = false;
+			bRestoreControllerRotation = true;
+		}
 	}
 
-	TSharedPtr<FRootMotionSource_ConstantForce> Force = MakeShared<FRootMotionSource_ConstantForce>();
-	Force->InstanceName = RootMotionName;
-	Force->AccumulateMode = ERootMotionAccumulateMode::Override;
-	Force->Priority = 10;
-	Force->Force = Dir * (Distance / Duration);
-	Force->Duration = Duration;
-	Force->FinishVelocityParams.Mode = ERootMotionFinishVelocityMode::SetVelocity;
-	Force->FinishVelocityParams.SetVelocity = Dir * 150.f;   // durup kalmasın, hafif süzülsün
-	Character->GetCharacterMovement()->ApplyRootMotionSource(Force);
+	// Bitince durup kalmasın, hafif süzülsün
+	const TSharedRef<FRootMotionSource_ConstantForce> Force =
+		SLMovement::MakeDash(RootMotionName, Dir, Distance, Duration, /*EndVelocity*/ Dir * 150.f);
+	if (bRoll)
+	{
+		// Takla başta hızlı, sonda yavaş: birden durup ayağa fırlamasın (ortalama güç 1, mesafe aynı)
+		if (!RollStrengthCurve)
+		{
+			RollStrengthCurve = NewObject<UCurveFloat>(this);
+			for (const FVector2f& Key : SLDodgeRules::RollStrengthKeys())
+			{
+				const FKeyHandle KeyHandle = RollStrengthCurve->FloatCurve.AddKey(Key.X, Key.Y);
+				RollStrengthCurve->FloatCurve.SetKeyInterpMode(KeyHandle, RCIM_Linear);
+			}
+		}
+		Force->StrengthOverTime = RollStrengthCurve;
+	}
+	Move->ApplyRootMotionSource(Force);
 
 	// Görüntü: yönlü adım ya da takla montajı (InPlace); eksik dizi ya da boş yuva sadece görüntüsüz kalır
 	const TArray<TObjectPtr<UAnimMontage>>& Montages = bRoll ? RollMontages : DirectionalMontages;
@@ -91,9 +105,9 @@ void USLDashAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle, co
 		}
 		if (UAnimMontage* Montage = Montages[Index])
 		{
-			// Takla animasyonu taklanın süresine sığar: bitince karakter hâlâ yuvarlanıyor görünmesin
+			// Takla: yuvarlanan kısım hareket süresine sığar, ayağa kalkış hareket bitince oynar
 			const float Rate = bRoll
-				? SLDodgeRules::FitMontageRate(Montage->GetPlayLength(), Duration + Feel->DashRecovery)
+				? SLDodgeRules::RollMontageRate(Montage->GetPlayLength(), Duration, Feel->RollAnimTravelFraction)
 				: Feel->DashMontageRate;
 			PlayedMontage = Montage;
 			UAbilityTask_PlayMontageAndWait* Task = UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(
@@ -143,22 +157,10 @@ void USLDashAbility::ResetChain()
 
 void USLDashAbility::SpawnDust(const ACharacter* Character) const
 {
-	UFXSystemAsset* Effect = GetDefault<USLCombatFeelSettings>()->DashDustEffect.LoadSynchronous();
+	UFXSystemAsset* Effect = SLFeedbackFX::LoadKept(GetDefault<USLCombatFeelSettings>()->DashDustEffect);
 	if (!Effect || !Character) return;
 
-	// Ayak hizası: kapsülün altı
-	const float HalfHeight = Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
-	const FVector Feet = Character->GetActorLocation() - FVector(0.f, 0.f, HalfHeight);
-	const FRotator Facing = Character->GetActorRotation();
-
-	if (UNiagaraSystem* Niagara = Cast<UNiagaraSystem>(Effect))
-	{
-		UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), Niagara, Feet, Facing);
-	}
-	else if (UParticleSystem* Cascade = Cast<UParticleSystem>(Effect))
-	{
-		UGameplayStatics::SpawnEmitterAtLocation(GetWorld(), Cascade, Feet, Facing);
-	}
+	SLFeedbackFX::SpawnAt(this, Effect, SLMovement::FeetLocation(*Character), Character->GetActorRotation(), 1.f);
 }
 
 void USLDashAbility::SpawnGhost()
@@ -198,6 +200,16 @@ void USLDashAbility::EndAbility(const FGameplayAbilitySpecHandle Handle, const F
 		Timers.ClearTimer(FinishTimer);
 	}
 	EndInvulnerability();
+
+	// Kilitli takla bitti: yine hedefe dönsün
+	if (bRestoreControllerRotation)
+	{
+		if (const ACharacter* Character = Cast<ACharacter>(GetAvatarActorFromActorInfo()))
+		{
+			Character->GetCharacterMovement()->bUseControllerDesiredRotation = true;
+		}
+		bRestoreControllerRotation = false;
+	}
 
 	// Kesildiyse (kusursuz kaçış) adım/takla görüntüsü de dursun
 	if (bWasCancelled && PlayedMontage.IsValid())

@@ -7,9 +7,6 @@
 #include "Animation/AnimNotifies/AnimNotifyState.h"
 #include "SLAnimNotifyState_GameplayTag.generated.h"
 
-/**
- * 
- */
 UCLASS()
 class SOULSLIKE_API USLAnimNotifyState_GameplayTag : public UAnimNotifyState
 {

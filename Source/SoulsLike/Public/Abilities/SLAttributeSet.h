@@ -55,4 +55,8 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Focus")
 	FGameplayAttributeData MaxFocus;
 	ATTRIBUTE_ACCESSORS_BASIC(USLAttributeSet, MaxFocus)
+
+private:
+	// Can, stamina, Sha Chi ve odak 0 ile kendi üst sınırı arasında kalır; ötekiler olduğu gibi
+	float ClampToMax(const FGameplayAttribute& Attribute, float Value) const;
 };

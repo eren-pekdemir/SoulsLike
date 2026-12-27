@@ -8,9 +8,6 @@
 
 class UInputMappingContext;
 class USLPlayerHUDWidget;
-/**
- * 
- */
 UCLASS()
 class SOULSLIKE_API ASLPlayerController : public APlayerController
 {

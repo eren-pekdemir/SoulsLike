@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
+#include "Combat/SLCombatTypes.h"
 #include "SLMoveSet.generated.h"
 
 class USLMeleeAttackAbility;
@@ -24,6 +25,13 @@ struct FSLStringLink
 	// Önceki halka bittikten sonra bekleme (sn). 0 = önceki yeteneğin iptal penceresinde hemen geç.
 	UPROPERTY(EditAnywhere, meta = (ClampMin = "0"))
 	float Gap = 0.f;
+
+	// Bu dizide yeteneğin son vuruş rengini ez (ör. Skill 3: kılıçlarla mavi, tek başına kırmızı)
+	UPROPERTY(EditAnywhere)
+	bool bOverrideColor = false;
+
+	UPROPERTY(EditAnywhere, meta = (EditCondition = "bOverrideColor"))
+	ESLAttackColor Color = ESLAttackColor::None;
 };
 
 UENUM(meta = (Bitflags, UseEnumValuesAsMaskValuesInEditor = "true"))
@@ -71,6 +79,14 @@ struct FSLAttackString
 	// Seri bitince savunmasız süre (sn)
 	UPROPERTY(EditAnywhere, meta = (ClampMin = "0"))
 	float OpeningTime = 0.8f;
+
+	// Seri bitince havalanarak geri sekme olasılığı (0-1). Sekerse açılış penceresi olmaz.
+	UPROPERTY(EditAnywhere, meta = (ClampMin = "0", ClampMax = "1"))
+	float RetreatChance = 0.f;
+
+	// Uzaktan atılarak gelen seri (Iai, tek AirSlam): geri sekmeden sonra bekleme süresine bakılmadan seçilir
+	UPROPERTY(EditAnywhere)
+	bool bGapCloser = false;
 
 	// Son halka kimseye değmediyse açılışa eklenir (sn)
 	UPROPERTY(EditAnywhere, meta = (ClampMin = "0"))

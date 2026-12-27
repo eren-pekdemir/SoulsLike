@@ -22,6 +22,9 @@ class SOULSLIKE_API USLSkillAbility : public USLMeleeAttackAbility
 	GENERATED_BODY()
 
 public:
+	// Her vuruşta çıkan büyük kesik efekti (test ve okuma için)
+	const UNiagaraSystem* GetSkillSlashEffect() const { return SkillSlashEffect; }
+
 	virtual bool CanActivateAbility(const FGameplayAbilitySpecHandle Handle,
 		const FGameplayAbilityActorInfo* ActorInfo,
 		const FGameplayTagContainer* SourceTags = nullptr,

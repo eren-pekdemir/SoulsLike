@@ -19,7 +19,7 @@ void USLAnimNotifyState_WeaponTrace::NotifyBegin(USkeletalMeshComponent* MeshCom
 	USLCombatComponent* CombatComp = Owner->FindComponentByClass<USLCombatComponent>();
 	if (CombatComp)
 	{
-		CombatComp->BeginWeaponTrace();
+		CombatComp->BeginWeaponTrace(ExtraTraceRadius);
 	}
 }
 

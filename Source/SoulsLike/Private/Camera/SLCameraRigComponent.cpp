@@ -14,10 +14,11 @@ USLCameraRigComponent::USLCameraRigComponent()
 	// Kilit bileşeni kontrol yönünü PrePhysics'te ayarlar; kamera duruşu ondan sonra
 	PrimaryComponentTick.TickGroup = TG_PostPhysics;
 
-	// Kilitliyken: biraz geri ve yukarı, omuz daha açık: oyuncu ve düşman aynı kadrede
-	LockedProfile.ArmLength = 380.f;
-	LockedProfile.SocketOffset = FVector(0.f, 70.f, 75.f);
-	LockedProfile.FieldOfView = 82.f;
+	// Kilitliyken: biraz geri ve yukarı, omuz daha açık: oyuncu ve düşman aynı kadrede.
+	// PBZ gibi yakın ve dar açı: karakterler ekranda büyük görünür
+	LockedProfile.ArmLength = 320.f;
+	LockedProfile.SocketOffset = FVector(0.f, 60.f, 60.f);
+	LockedProfile.FieldOfView = 76.f;
 }
 
 USLCameraRigComponent* USLCameraRigComponent::FindOn(const AActor* Actor)
@@ -49,7 +50,7 @@ void USLCameraRigComponent::BeginPlay()
 
 bool USLCameraRigComponent::IsLockedOn() const
 {
-	const USLLockOnComponent* Lock = GetOwner()->FindComponentByClass<USLLockOnComponent>();
+	const USLLockOnComponent* Lock = USLLockOnComponent::FindCached(GetOwner(), CachedLock);
 	return Lock && Lock->IsLockedOn();
 }
 

@@ -14,20 +14,13 @@
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "UI/SLStatBarWidget.h"
+#include "UI/SLHudStyle.h"
 
 namespace
 {
-	const FVector2D StatusHealthSize(140.f, 6.f);
-	const FVector2D StatusGuardSize(140.f, 4.f);
-	constexpr float StatusBarGap = 3.f;
-
-	const FLinearColor StatusHealthColor(0.55f, 0.05f, 0.04f);
-	const FLinearColor StatusGuardColor(0.85f, 0.62f, 0.18f);
-	const FLinearColor StatusGuardCriticalColor(0.95f, 0.22f, 0.08f);
-	const FLinearColor StatusTrailColor(0.9f, 0.8f, 0.65f, 0.9f);
-
-	// Denge bu oranın altına inince kritik (ağır vuruşla kırılabilir)
-	constexpr float StatusGuardCritical = 0.3f;
+	const FVector2D StatusHealthSize(120.f, 4.f);
+	const FVector2D StatusGuardSize(120.f, 2.f);
+	constexpr float StatusBarGap = 2.f;
 	// Son değişiklikten bu kadar sonra kaybolur (sn), görünme/kaybolma hızı (saniyede opaklık)
 	constexpr float StatusShowAfterChange = 4.f;
 	constexpr float StatusFadeSpeed = 4.f;
@@ -54,11 +47,12 @@ void USLEnemyStatusWidget::BuildTree()
 	WidgetTree->RootWidget = Column;
 
 	HealthBar = WidgetTree->ConstructWidget<USLStatBarWidget>(USLStatBarWidget::StaticClass(), TEXT("Health"));
-	HealthBar->Setup(StatusHealthSize, StatusHealthColor, StatusTrailColor);
+	HealthBar->Setup(StatusHealthSize, SLHudStyle::Health, SLHudStyle::Trail);
 	Column->AddChildToVerticalBox(HealthBar);
 
 	GuardBar = WidgetTree->ConstructWidget<USLStatBarWidget>(USLStatBarWidget::StaticClass(), TEXT("Guard"));
-	GuardBar->Setup(StatusGuardSize, StatusGuardColor, StatusTrailColor);
+	GuardBar->Setup(StatusGuardSize, SLHudStyle::ShaChi, SLHudStyle::Trail);
+	GuardBar->SetFillFromCenter(true);
 	UVerticalBoxSlot* GuardSlot = Column->AddChildToVerticalBox(GuardBar);
 	GuardSlot->SetPadding(FMargin(0.f, StatusBarGap, 0.f, 0.f));
 }
@@ -66,7 +60,7 @@ void USLEnemyStatusWidget::BuildTree()
 bool USLEnemyStatusWidget::IsLockedByPlayer() const
 {
 	const APawn* Player = GetOwningPlayerPawn();
-	const USLLockOnComponent* Lock = Player ? Player->FindComponentByClass<USLLockOnComponent>() : nullptr;
+	const USLLockOnComponent* Lock = USLLockOnComponent::FindCached(Player, CachedLock);
 	return Lock && Lock->GetTarget() == Enemy.Get();
 }
 
@@ -79,9 +73,7 @@ void USLEnemyStatusWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 	if (!Character || !ASC) return;
 
 	const float Health = ASC->GetNumericAttribute(USLAttributeSet::GetHealthAttribute());
-	const float MaxHealth = ASC->GetNumericAttribute(USLAttributeSet::GetMaxHealthAttribute());
 	const float Guard = ASC->GetNumericAttribute(USLAttributeSet::GetGuardAttribute());
-	const float MaxGuard = ASC->GetNumericAttribute(USLAttributeSet::GetMaxGuardAttribute());
 	const float Now = GetWorld()->GetTimeSeconds();
 
 	// Can ya da denge düştüyse "az önce dövüştü": bir süre görünür kal
@@ -92,13 +84,13 @@ void USLEnemyStatusWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 	LastHealth = Health;
 	LastGuard = Guard;
 
-	const float HealthRatio = MaxHealth > 0.f ? Health / MaxHealth : 0.f;
-	const float GuardRatio = MaxGuard > 0.f ? Guard / MaxGuard : 0.f;
+	const float HealthRatio = SLHudStyle::AttributeRatio(*ASC, USLAttributeSet::GetHealthAttribute(), USLAttributeSet::GetMaxHealthAttribute());
+	const float GuardRatio = SLHudStyle::AttributeRatio(*ASC, USLAttributeSet::GetGuardAttribute(), USLAttributeSet::GetMaxGuardAttribute());
 	if (HealthBar) HealthBar->SetPercent(HealthRatio);
 	if (GuardBar)
 	{
 		GuardBar->SetPercent(GuardRatio);
-		GuardBar->SetFillColor(GuardRatio <= StatusGuardCritical ? StatusGuardCriticalColor : StatusGuardColor);
+		GuardBar->SetFillColor(SLHudStyle::ShaChiColor(GuardRatio, Character->IsExhausted(), GetWorld()->GetRealTimeSeconds()));
 	}
 
 	const bool bShow = !Character->IsDead() && (IsLockedByPlayer() || Now - LastChangeTime < StatusShowAfterChange);

@@ -6,9 +6,6 @@
 #include "Abilities/GameplayAbility.h"
 #include "SLGameplayAbility.generated.h"
 
-/**
- * 
- */
 UCLASS()
 class SOULSLIKE_API USLGameplayAbility : public UGameplayAbility
 {
@@ -26,6 +23,9 @@ public:
 
 	// Kaçış sürerken başlayabilir mi (atılma saldırısı: evet). Başlarsa kaçışı keser.
 	virtual bool CanInterruptDodge() const { return false; }
+
+	// Darbe tepkisi (State.HitReact) sürerken başlayabilir mi (block: bir kılıç çarpsa da korunabilsin)
+	virtual bool CanInterruptHitReact() const { return false; }
 
 	// Düşmanların staminası yok: ne zaman saldıracağına/kaçacağına beyni karar verir
 	virtual bool CheckCost(const FGameplayAbilitySpecHandle Handle,

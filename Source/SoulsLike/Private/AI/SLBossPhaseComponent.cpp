@@ -75,12 +75,10 @@ void USLBossPhaseComponent::ForcePhase2()
 	TryStartShift();
 }
 
-FGameplayTagContainer USLBossPhaseComponent::GetShiftWaitTags()
+const FGameplayTagContainer& USLBossPhaseComponent::GetShiftWaitTags()
 {
-	FGameplayTagContainer WaitTags;
-	WaitTags.AddTag(SLGameplayTags::State_Down);
-	WaitTags.AddTag(SLGameplayTags::State_Staggered);
-	WaitTags.AddTag(SLGameplayTags::State_BeingExecuted);
+	static const FGameplayTagContainer WaitTags = FGameplayTagContainer::CreateFromArray(TArray<FGameplayTag>{
+		SLGameplayTags::State_Down, SLGameplayTags::State_BeingExecuted });
 	return WaitTags;
 }
 
@@ -101,8 +99,10 @@ void USLBossPhaseComponent::TryStartShift()
 	bPending = false;
 	bShifted = true;
 
-	const FGameplayTagContainer AttackTags(SLGameplayTags::Ability_Attack);
-	ASC->CancelAbilities(&AttackTags);
+	// O an başlar: sersemlik, vurulma tepkisi, saldırı ne sürüyorsa kesilir
+	Boss->ClearStaggerAndExhaustion();
+	ASC->CancelAllAbilities();
+	Boss->StopAnimMontage();
 	if (USLAttackTokenSubsystem* Tokens = USLAttackTokenSubsystem::Get(Boss))
 	{
 		Tokens->Release(Boss);

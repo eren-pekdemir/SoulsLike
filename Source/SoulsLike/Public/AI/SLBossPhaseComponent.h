@@ -10,9 +10,10 @@
 struct FOnAttributeChangeData;
 
 /**
- * Boss fazları: can PhaseThreshold'un altına ilk indiğinde faz geçişini başlatır (bir kez).
- * Saldırıyı keser, saldırı jetonunu bırakır, gardı doldurur, Event.Boss.PhaseChange gönderir
- * (GA_Boss_PhaseShift bununla başlar). Boss yerdeyse (bitirici) kalkana kadar bekler.
+ * Boss fazları: can PhaseThreshold'un altına ilk indiğinde faz geçişini o an başlatır (bir kez).
+ * Sersemliği/tükenmeyi ve tüm yetenekleri (vurulma tepkisi dahil) keser, saldırı jetonunu bırakır,
+ * gardı doldurur, Event.Boss.PhaseChange gönderir (GA_Boss_PhaseShift bununla başlar).
+ * Yalnızca infaz/yere düşme sürüyorsa bitene kadar bekler.
  */
 UCLASS(ClassGroup = (SoulsLike), meta = (BlueprintSpawnableComponent))
 class SOULSLIKE_API USLBossPhaseComponent : public UActorComponent
@@ -21,12 +22,13 @@ class SOULSLIKE_API USLBossPhaseComponent : public UActorComponent
 
 public:
 	bool HasShifted() const { return bShifted; }
+	float GetPhaseThreshold() const { return PhaseThreshold; }
 
 	// Test için: canı beklemeden faz 2'ye geç (SL.Boss.Phase 2)
 	void ForcePhase2();
 
-	// Bu durumlardan biri sürerken geçiş bekler (yere düşme, sendeleme, infaz)
-	static FGameplayTagContainer GetShiftWaitTags();
+	// Bu durumlardan biri sürerken geçiş bekler (yere düşme, infaz); sersemlik beklemez
+	static const FGameplayTagContainer& GetShiftWaitTags();
 
 protected:
 	virtual void BeginPlay() override;
@@ -34,7 +36,7 @@ protected:
 
 	// Can bu orana (MaxHealth'in) inince faz 2
 	UPROPERTY(EditDefaultsOnly, Category = "Phase", meta = (ClampMin = "0", ClampMax = "1"))
-	float PhaseThreshold = 0.5f;
+	float PhaseThreshold = 0.7f;
 
 private:
 	void OnHealthChanged(const FOnAttributeChangeData& Data);

@@ -24,4 +24,5 @@ protected:
 
 private:
 	TWeakObjectPtr<AActor> OwnerActor;
+	TWeakObjectPtr<const class USLLockOnComponent> CachedLock;
 };

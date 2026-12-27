@@ -8,9 +8,6 @@
 
 class UBlendSpace;
 
-/**
- * 
- */
 UCLASS()
 class SOULSLIKE_API USLAnimInstance : public UAnimInstance
 {
@@ -18,6 +15,10 @@ class SOULSLIKE_API USLAnimInstance : public UAnimInstance
 public:
 	
 	virtual void NativeInitializeAnimation() override;
+
+	// Bu örnekteki Blend Space Player düğümlerine karakterin blend space'lerini verir (1D: serbest, 2D: kilitli).
+	// Değişen düğüm sayısını döndürür.
+	static int32 ApplyBlendSpacesToNodes(UAnimInstance* Instance, UBlendSpace* Free, UBlendSpace* Strafe);
 	virtual void NativeUpdateAnimation(float DeltaSeconds) override;
 	
 protected:
@@ -43,6 +44,13 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Movement")
 	TObjectPtr<UBlendSpace> StrafeBlendSpace;
-	
+
+private:
+	// Adım sesi: yerde, montajsız yürürken alınan yola göre (Project Settings -> SoulsLike Presentation)
+	void UpdateFootsteps(const ACharacter* Character, float DeltaSeconds);
+	float FootstepTravelled = 0.f;
+	int32 LastFootstep = INDEX_NONE;
+	bool bLeftFoot = false;
+
 	
 };

@@ -6,9 +6,6 @@
 #include "SLGameplayAbility.h"
 #include "SLDodgeAbility.generated.h"
 
-/**
- * 
- */
 UCLASS()
 class SOULSLIKE_API USLDodgeAbility : public USLGameplayAbility
 {

@@ -6,9 +6,6 @@
 #include "Abilities/GameplayAbility.h"
 #include "SLHitReactAbility.generated.h"
 
-/**
- * 
- */
 UCLASS()
 class SOULSLIKE_API USLHitReactAbility : public UGameplayAbility
 {

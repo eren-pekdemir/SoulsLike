@@ -20,7 +20,7 @@ public:
 	static USLCombatMomentSubsystem* Get(const UObject* WorldContext);
 
 	// HitStopDuration: parry'nin kendi donması; slow-mo bu bittikten sonra başlar (aynı anda olursa donma uzar)
-	void PlayParryMoment(const AActor* Attacker, const AActor* Defender, float HitStopDuration, const FVector& Location);
+	void PlayParryMoment(const AActor* Attacker, const AActor* Defender, float HitStopDuration);
 
 	// Yalnızca oyuncu saldırırken (düşmanın gardını kırdı)
 	void PlayGuardBreakMoment(const AActor* Attacker, float HitStopDuration, const FVector& Location);
@@ -36,6 +36,12 @@ public:
 
 	// Hız bulanıklığı (Zoom Blur): oyuncunun atılma anı
 	void PlayZoomBlur(const AActor* Source);
+
+	// Boss'un renkli vuruşu gelmek üzere (Skill 6): kısa ağır çekim
+	void PlayAttackFlashMoment();
+
+	// Daha büyük bir sahne (zafer, bitirici) zamanı devralıyor: süren ve bekleyen yavaşlama bırakılır
+	void YieldSlowMotion();
 
 	// Oyuncunun isabet eden ağır vuruşu: yalnızca kamera itmesi
 	void PlayHeavyHitMoment(const AActor* Attacker);

@@ -28,6 +28,7 @@ namespace SLGameplayTags
 	// Saldırı hazırlığı: montaj başından kılıç vurmaya başlayana kadar (yapay zekâ bunu "görür")
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Attack_Light_Windup);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Attack_Heavy_Windup);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Attack_Crushing);   // block'lansa da savurur (havadan iniş)
 
 	// Yetenek türleri
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Attack);
@@ -45,7 +46,11 @@ namespace SLGameplayTags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Blocked);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_ParrySuccess);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Stagger);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Attack_Flash);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Knockdown);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_ParryCounter);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_EvadeSlash);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_AirSlam_Land);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Finisher);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Input_BlockReleased);
 

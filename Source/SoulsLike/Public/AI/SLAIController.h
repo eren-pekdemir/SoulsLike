@@ -45,6 +45,9 @@ protected:
 	virtual void OnPossess(APawn* InPawn) override;
 	virtual void OnUnPossess() override;
 
+	// Bölmedeki boss'un kuklası (beynin PracticeTarget'ı), yoksa boş
+	AActor* GetPracticeTarget() const;
+
 	UPROPERTY(VisibleAnywhere, Category = "AI")
 	TObjectPtr<UAIPerceptionComponent> Perception;
 
@@ -69,6 +72,7 @@ private:
 	UFUNCTION()
 	void OnTargetPerceptionUpdated(AActor* Actor, FAIStimulus Stimulus);
 
+	void ApplySightSettings();
 	void SetTarget(AActor* NewTarget);
 	void ForgetTarget();
 

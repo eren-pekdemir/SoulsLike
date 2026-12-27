@@ -11,6 +11,19 @@ class UMaterialInterface;
 class UNiagaraSystem;
 class UFXSystemAsset;   // Particles/ParticleSystem.h
 
+// Gamepad titreşimi: yoğunluk (0-1) ve süre (sn)
+USTRUCT(BlueprintType)
+struct FSLRumbleSpec
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, meta = (ClampMin = "0", ClampMax = "1"))
+	float Intensity = 0.f;
+
+	UPROPERTY(EditAnywhere, meta = (ClampMin = "0"))
+	float Duration = 0.f;
+};
+
 /**
  * Dövüş hissi: kılıç savurma sesi ve kılıç izi. Bütün karakterler (oyuncu, düşman, boss) bunu kullanır.
  * Project Settings -> Game -> SoulsLike Combat Feel. Değerler Config/DefaultGame.ini'de durur.
@@ -87,9 +100,9 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Slash", meta = (ClampMin = "0"))
 	float HeavySlashScale = 1.4f;
 
-	// --- Vuruş efekti: hasar veren isabette çarpma noktasında ---
+	// --- Vuruş efekti: hasar veren isabette çarpma noktasında (Niagara ya da Cascade) ---
 	UPROPERTY(Config, EditAnywhere, Category = "Impact")
-	TSoftObjectPtr<UNiagaraSystem> HitImpactEffect;
+	TSoftObjectPtr<UFXSystemAsset> HitImpactEffect;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Impact", meta = (ClampMin = "0"))
 	float HitImpactScale = 1.f;
@@ -165,9 +178,56 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Parry", meta = (ClampMin = "0"))
 	float ParryGuardDamage = 35.f;
 
+	// Oyuncu bloklayınca saldıranın gardından giden miktar (parry'den az: blok güvenli ama yavaş)
+	UPROPERTY(Config, EditAnywhere, Category = "Parry", meta = (ClampMin = "0"))
+	float BlockGuardDamageLight = 15.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Parry", meta = (ClampMin = "0"))
+	float BlockGuardDamageHeavy = 25.f;
+
+	// Mavi saldırı savuşturulunca giden Sha Chi (renksiz parry'den çok)
+	UPROPERTY(Config, EditAnywhere, Category = "Parry", meta = (ClampMin = "0"))
+	float BlueParryGuardDamage = 50.f;
+
+	// Kırmızı saldırıdan tam zamanında kaçınca saldıranın Sha Chi'sinden giden ve kısa sendeleme süresi (sn)
+	UPROPERTY(Config, EditAnywhere, Category = "Parry", meta = (ClampMin = "0"))
+	float RedEvadeGuardDamage = 60.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Parry", meta = (ClampMin = "0.1"))
+	float RedEvadeStaggerDuration = 2.f;
+
+	// Kırmızı vuruş kılıç değmeden boşa gitse de, pencere boyunca kaçan oyuncu bu mesafedeyse (cm) kaçış sayılır
+	UPROPERTY(Config, EditAnywhere, Category = "Parry", meta = (ClampMin = "0"))
+	float RedNearMissRange = 450.f;
+
+	// Oyuncu kırmızıyı bloklayınca saldıranın sendeleme süresi (sn): vurma fırsatı
+	UPROPERTY(Config, EditAnywhere, Category = "Parry", meta = (ClampMin = "0"))
+	float RedBlockStaggerDuration = 1.8f;
+
+	// Oyuncunun bloklanmayan vuruşu düşmanın Sha Chi'sini de aşındırır (PBZ)
+	UPROPERTY(Config, EditAnywhere, Category = "Parry", meta = (ClampMin = "0"))
+	float HitGuardDamageLight = 3.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Parry", meta = (ClampMin = "0"))
+	float HitGuardDamageHeavy = 6.f;
+
+	// Vurulan düşman vuruş yönünde geri kayar (cm); sendeliyken/tükenmişken bu katla
+	UPROPERTY(Config, EditAnywhere, Category = "Hit Feel", meta = (ClampMin = "0"))
+	float HitKnockbackLight = 25.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Hit Feel", meta = (ClampMin = "0"))
+	float HitKnockbackHeavy = 50.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Hit Feel", meta = (ClampMin = "1"))
+	float StaggeredKnockbackScale = 1.5f;
+
+	// Sha Chi 0'a inince düşman tükenir: sendeler ve gardı bu kadar saniyede sıfırdan dolar, dolunca normale döner
+	UPROPERTY(Config, EditAnywhere, Category = "Parry", meta = (ClampMin = "0.1"))
+	float ShaChiExhaustRefillTime = 8.f;
+
 	// Çarpışma kıvılcımı ve keskin metal sesi (parry anında, çarpma noktasında)
 	UPROPERTY(Config, EditAnywhere, Category = "Parry")
-	TSoftObjectPtr<UNiagaraSystem> ParrySpark;
+	TSoftObjectPtr<UFXSystemAsset> ParrySpark;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Parry", meta = (ClampMin = "0"))
 	float ParrySparkScale = 1.f;
@@ -178,6 +238,32 @@ public:
 	// Ses perdesi: 1'den büyük = daha tiz, "çın" hissi
 	UPROPERTY(Config, EditAnywhere, Category = "Parry", meta = (ClampMin = "0.1"))
 	float ParrySoundPitch = 1.25f;
+
+	// Parry'de kıvılcımın arkasında açılan şok dalgası halkası
+	UPROPERTY(Config, EditAnywhere, Category = "Parry")
+	TSoftObjectPtr<UFXSystemAsset> ParryRingEffect;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Parry", meta = (ClampMin = "0"))
+	float ParryRingScale = 1.f;
+
+	// Parry sesinin üstüne parlak metal çınlaması (rastgele biri, aynısı üst üste gelmez)
+	UPROPERTY(Config, EditAnywhere, Category = "Parry")
+	TArray<TSoftObjectPtr<USoundBase>> ParryClangSounds;
+
+	// Çınlamaların (parry ve blok) ses yüksekliği
+	UPROPERTY(Config, EditAnywhere, Category = "Parry", meta = (ClampMin = "0"))
+	float ClangVolume = 1.f;
+
+	// --- Blok: parry'den küçük, boğuk metal çarpması (gard kırılmasında da) ---
+	UPROPERTY(Config, EditAnywhere, Category = "Block")
+	TArray<TSoftObjectPtr<USoundBase>> BlockClangSounds;
+
+	// --- Boss'un ağır saldırısı temas edince savunanın ayağının dibinde yer efekti ---
+	UPROPERTY(Config, EditAnywhere, Category = "Boss")
+	TSoftObjectPtr<UFXSystemAsset> BossHeavyGroundEffect;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Boss", meta = (ClampMin = "0"))
+	float BossHeavyGroundScale = 1.f;
 
 	// --- Kaçış: kısa adım; adımın hemen ardından tekrar basılırsa takla ---
 	// Adım mesafesi (PBZ gibi kısa ve çevik; ışınlanma gibi görünmesin)
@@ -204,10 +290,14 @@ public:
 
 	// Takla: adımdan RollChainWindow saniye içinde tekrar basılınca, aynı yöne
 	UPROPERTY(Config, EditAnywhere, Category = "Dash", meta = (ClampMin = "0"))
-	float RollDistance = 300.f;
+	float RollDistance = 380.f;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Dash", meta = (ClampMin = "0.05"))
-	float RollDuration = 0.4f;
+	float RollDuration = 0.7f;
+
+	// Takla animasyonunun yuvarlanan kısmı (0-1); kalan kısım (ayağa kalkış) hareket bitince oynar
+	UPROPERTY(Config, EditAnywhere, Category = "Dash", meta = (ClampMin = "0.1", ClampMax = "1"))
+	float RollAnimTravelFraction = 0.75f;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Dash", meta = (ClampMin = "0"))
 	float RollInvulnerableTime = 0.3f;
@@ -243,10 +333,7 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Dash")
 	TArray<FString> GhostHiddenBonePrefixes = { TEXT("skirt"), TEXT("front_"), TEXT("weapon_") };
 
-	// --- Kusursuz kaçış: atılırken kılıç değdiyse saldıranın arkasına geçiş ---
-	UPROPERTY(Config, EditAnywhere, Category = "Perfect Dodge", meta = (ClampMin = "0"))
-	float BehindDistance = 130.f;
-
+	// --- Kusursuz kaçış: atılırken kılıç değdi (ışınlanma yok; ödül odak ve kısa an) ---
 	UPROPERTY(Config, EditAnywhere, Category = "Perfect Dodge", meta = (ClampMin = "0"))
 	float PerfectDodgeFocus = 20.f;
 
@@ -256,12 +343,23 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Perfect Dodge", meta = (ClampMin = "0"))
 	float PerfectDodgeSlowMoTime = 0.35f;
 
+	// --- Renkli vuruş parlaması (Event.Attack.Flash, ör. Skill 6) ---
+	UPROPERTY(Config, EditAnywhere, Category = "Attack Flash", meta = (ClampMin = "0.05", ClampMax = "1"))
+	float AttackFlashSlowMoDilation = 0.4f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Attack Flash", meta = (ClampMin = "0"))
+	float AttackFlashSlowMoTime = 0.25f;
+
 	// --- Geri itme (cm, kök hareketi) ---
 	UPROPERTY(Config, EditAnywhere, Category = "Pushback", meta = (ClampMin = "0"))
 	float BlockPushLight = 40.f;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Pushback", meta = (ClampMin = "0"))
 	float BlockPushHeavy = 80.f;
+
+	// Oyuncu düşmanın vuruşunu bloklayınca geri kayması bu katla büyür (düşmanın bloğu değişmez)
+	UPROPERTY(Config, EditAnywhere, Category = "Pushback", meta = (ClampMin = "0"))
+	float PlayerBlockPushScale = 2.f;
 
 	// Savuşturulan saldıran geri seker
 	UPROPERTY(Config, EditAnywhere, Category = "Pushback", meta = (ClampMin = "0"))
@@ -347,4 +445,132 @@ public:
 	// Ağır saldırı: savuşturulamaz, kaç ya da blokla -> kırmızı
 	UPROPERTY(Config, EditAnywhere, Category = "Telegraph")
 	FLinearColor GlintUnparryableColor = FLinearColor(1.f, 0.08f, 0.03f, 1.f);
+
+	// --- Renkli saldırı ipucu (PBZ gibi): kılıç ucunda büyük yıldız + gövdede aynı renkte parlama ---
+	// Malzemeler Color (vector) ve Alpha (scalar) parametresi almalı; renk yukarıdaki iki renkten gelir
+	UPROPERTY(Config, EditAnywhere, Category = "Telegraph")
+	TSoftObjectPtr<UMaterialInterface> TelegraphFlashMaterial;
+
+	// Yıldızın ekrandaki büyüklüğü (cm); ağır saldırıda GlintHeavyScale ile büyür
+	UPROPERTY(Config, EditAnywhere, Category = "Telegraph", meta = (ClampMin = "0"))
+	float TelegraphFlashSize = 70.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Telegraph", meta = (ClampMin = "0.05"))
+	float TelegraphFlashTime = 0.4f;
+
+	// Gövde parlaması (overlay malzemesi, kenarlardan renk)
+	UPROPERTY(Config, EditAnywhere, Category = "Telegraph")
+	TSoftObjectPtr<UMaterialInterface> TelegraphOverlayMaterial;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Telegraph", meta = (ClampMin = "0.05"))
+	float TelegraphOverlayTime = 0.45f;
+
+	// Renk bu katla parlatılır (bloom'a taşsın)
+	UPROPERTY(Config, EditAnywhere, Category = "Telegraph", meta = (ClampMin = "0"))
+	float TelegraphGlow = 6.f;
+
+	// --- Vuruş flaşı: hasar alan karakter bir an parlar (TelegraphOverlayMaterial ile) ---
+	UPROPERTY(Config, EditAnywhere, Category = "Hit Flash")
+	FLinearColor HitFlashLightColor = FLinearColor(1.f, 1.f, 1.f, 1.f);
+
+	UPROPERTY(Config, EditAnywhere, Category = "Hit Flash")
+	FLinearColor HitFlashHeavyColor = FLinearColor(1.f, 0.35f, 0.15f, 1.f);
+
+	// Oyuncu vurulunca
+	UPROPERTY(Config, EditAnywhere, Category = "Hit Flash")
+	FLinearColor HitFlashPlayerColor = FLinearColor(1.f, 0.08f, 0.04f, 1.f);
+
+	UPROPERTY(Config, EditAnywhere, Category = "Hit Flash", meta = (ClampMin = "0"))
+	float HitFlashGlow = 3.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Hit Flash", meta = (ClampMin = "0.01"))
+	float HitFlashTime = 0.12f;
+
+	// --- Sha Chi kırılma ödülü ---
+	// Sha Chi'si bitip sersemleyen düşmana oyuncunun vuruşları bu kat hasar verir (ağır vuruş hissiyle)
+	UPROPERTY(Config, EditAnywhere, Category = "Stun Reward", meta = (ClampMin = "1"))
+	float StunnedDamageMultiplier = 2.f;
+
+	// --- Kombo kapanışı: oyuncunun hafif zincirinin son vuruşu daha ağır ---
+	UPROPERTY(Config, EditAnywhere, Category = "Combo Closer", meta = (ClampMin = "1"))
+	float CloserHitStopScale = 1.6f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Combo Closer", meta = (ClampMin = "1"))
+	float CloserShakeScale = 1.5f;
+
+	// --- Et katmanı: vuruş sesinin üstüne kesik/et sesi, çarpma noktasında kan ---
+	UPROPERTY(Config, EditAnywhere, Category = "Blood")
+	TArray<TSoftObjectPtr<USoundBase>> HitFleshSounds;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Blood")
+	TSoftObjectPtr<UFXSystemAsset> BloodEffect;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Blood", meta = (ClampMin = "0"))
+	float BloodScale = 1.f;
+
+	// Düşmana (bossa) değince kan bu kadar büyür: orada kıvılcım çıkmaz, kan vuruşu tek başına göstermeli
+	UPROPERTY(Config, EditAnywhere, Category = "Blood", meta = (ClampMin = "0"))
+	float EnemyBloodScale = 1.8f;
+
+	// Kan gövde yüzeyinden çıksın: kemikten bu kadar (cm) uzaktaki vuruş noktası gövdeye çekilir
+	UPROPERTY(Config, EditAnywhere, Category = "Blood", meta = (ClampMin = "1"))
+	float BloodBodyRadius = 14.f;
+
+	// Kesiğin yönü kanı ne kadar sürüklesin (0 = düz dışarı)
+	UPROPERTY(Config, EditAnywhere, Category = "Blood", meta = (ClampMin = "0", ClampMax = "2"))
+	float BloodAlongCut = 0.7f;
+
+	// Yere düşen kan lekesi (deferred decal)
+	UPROPERTY(Config, EditAnywhere, Category = "Blood|Ground")
+	TSoftObjectPtr<UMaterialInterface> BloodDecalMaterial;
+
+	// Leke boyu (cm): her lekede bu aralıktan seçilir
+	UPROPERTY(Config, EditAnywhere, Category = "Blood|Ground")
+	FVector2D BloodDecalSize = FVector2D(35.f, 75.f);
+
+	// Leke bu kadar (sn) kalır, sonunda söner
+	UPROPERTY(Config, EditAnywhere, Category = "Blood|Ground", meta = (ClampMin = "0"))
+	float BloodDecalLifetime = 25.f;
+
+	// Leke vuruş noktasından bu kadar (cm) aşağıda zemin arar
+	UPROPERTY(Config, EditAnywhere, Category = "Blood|Ground", meta = (ClampMin = "0"))
+	float BloodDecalTraceDepth = 300.f;
+
+	// --- Gamepad titreşimi ---
+	UPROPERTY(Config, EditAnywhere, Category = "Rumble")
+	bool bRumble = true;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Rumble")
+	FSLRumbleSpec RumbleLightHit = { 0.25f, 0.08f };
+
+	UPROPERTY(Config, EditAnywhere, Category = "Rumble")
+	FSLRumbleSpec RumbleHeavyHit = { 0.55f, 0.15f };
+
+	UPROPERTY(Config, EditAnywhere, Category = "Rumble")
+	FSLRumbleSpec RumbleTookHit = { 0.7f, 0.2f };
+
+	UPROPERTY(Config, EditAnywhere, Category = "Rumble")
+	FSLRumbleSpec RumbleParry = { 0.8f, 0.18f };
+
+	// --- Sha Chi kırılma anı (boss tükenince) ---
+	UPROPERTY(Config, EditAnywhere, Category = "Break")
+	TSoftObjectPtr<USoundBase> ShaChiBreakSound;
+
+	// --- İnfaz: tükenmiş boss'a önünden ağır saldırı ---
+	UPROPERTY(Config, EditAnywhere, Category = "Execution", meta = (ClampMin = "0"))
+	float ExecutionRange = 250.f;
+
+	// 1 = tam önde, 0 = yan
+	UPROPERTY(Config, EditAnywhere, Category = "Execution", meta = (ClampMin = "-1", ClampMax = "1"))
+	float ExecutionMinFacingDot = 0.3f;
+
+	// --- Boss müziği ---
+	UPROPERTY(Config, EditAnywhere, Category = "Music", meta = (ClampMin = "0"))
+	float MusicCrossfadeTime = 1.5f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Music", meta = (ClampMin = "0"))
+	float MusicFadeOutTime = 3.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Music", meta = (ClampMin = "0"))
+	float MusicVolume = 0.6f;
 };

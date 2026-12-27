@@ -34,6 +34,7 @@ private:
 	UPROPERTY() TObjectPtr<USLStatBarWidget> GuardBar;
 
 	TWeakObjectPtr<ASLCharacterBase> Enemy;
+	mutable TWeakObjectPtr<const class USLLockOnComponent> CachedLock;
 	float LastHealth = -1.f;
 	float LastGuard = -1.f;
 	float LastChangeTime = -100.f;

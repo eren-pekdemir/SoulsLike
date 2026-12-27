@@ -15,7 +15,15 @@ class SOULSLIKE_API USLLockOnComponent : public UActorComponent
 	GENERATED_BODY()
 
 public:
-	// Sets default values for this component's properties
+	// Actor'ün kilit bileşeni; Cache her karede aramayı önler (sahip değişince yeniden bulur)
+	static const USLLockOnComponent* FindCached(const AActor* Owner, TWeakObjectPtr<const USLLockOnComponent>& Cache)
+	{
+		if (!Owner) return nullptr;
+		if (!Cache.IsValid() || Cache->GetOwner() != Owner) Cache = Owner->FindComponentByClass<USLLockOnComponent>();
+		return Cache.Get();
+	}
+
+public:
 	USLLockOnComponent();
 	
 	FSLOnLockOnChanged OnLockOnChanged;
@@ -62,12 +70,6 @@ private:
 	bool ShouldBreakLock(float DeltaTime);
 	void UpdateCamera(float DeltaTime) const;
 	
-protected:
-	// Called when the game starts
-	virtual void BeginPlay() override;
-
-public:
-	// Called every frame
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType,
 	                           FActorComponentTickFunction* ThisTickFunction) override;
 };

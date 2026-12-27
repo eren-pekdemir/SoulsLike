@@ -4,6 +4,8 @@
 #include "AI/SLAIController.h"
 
 #include "AI/SLAttackTokenSubsystem.h"
+#include "AI/SLBossRules.h"
+#include "AI/SLEnemyBrainComponent.h"
 #include "Characters/SLEnemyCharacter.h"
 #include "Components/StateTreeAIComponent.h"
 #include "Perception/AIPerceptionComponent.h"
@@ -16,16 +18,12 @@ ASLAIController::ASLAIController()
 	Perception = CreateDefaultSubobject<UAIPerceptionComponent>(TEXT("Perception"));
 	SightConfig = CreateDefaultSubobject<UAISenseConfig_Sight>(TEXT("SightConfig"));
 
-	SightConfig->SightRadius = SightRadius;
-	SightConfig->LoseSightRadius = SightRadius * 1.2f;
-	SightConfig->PeripheralVisionAngleDegrees = SightAngle * 0.5f;   // yarım açı ister
-	SightConfig->SetMaxAge(LoseTargetTime);
 	// Takım sistemi yok: herkesi gör, oyuncu olmayanı aşağıda ele
 	SightConfig->DetectionByAffiliation.bDetectEnemies = true;
 	SightConfig->DetectionByAffiliation.bDetectNeutrals = true;
 	SightConfig->DetectionByAffiliation.bDetectFriendlies = true;
 
-	Perception->ConfigureSense(*SightConfig);
+	ApplySightSettings();
 	Perception->SetDominantSense(SightConfig->GetSenseImplementation());
 
 	// Hangi StateTree çalışacağını düşman seçer (OnPossess'te verilir)
@@ -33,16 +31,21 @@ ASLAIController::ASLAIController()
 	StateTree->SetStartLogicAutomatically(false);
 }
 
+void ASLAIController::ApplySightSettings()
+{
+	SightConfig->SightRadius = SightRadius;
+	SightConfig->LoseSightRadius = SightRadius * 1.2f;
+	SightConfig->PeripheralVisionAngleDegrees = SightAngle * 0.5f;   // yarım açı ister
+	SightConfig->SetMaxAge(LoseTargetTime);
+	Perception->ConfigureSense(*SightConfig);
+}
+
 void ASLAIController::OnPossess(APawn* InPawn)
 {
 	Super::OnPossess(InPawn);
 
 	// Blueprint'te değiştirilen görüş ayarları constructor'dan sonra gelir: burada uygula
-	SightConfig->SightRadius = SightRadius;
-	SightConfig->LoseSightRadius = SightRadius * 1.2f;
-	SightConfig->PeripheralVisionAngleDegrees = SightAngle * 0.5f;
-	SightConfig->SetMaxAge(LoseTargetTime);
-	Perception->ConfigureSense(*SightConfig);
+	ApplySightSettings();
 	Perception->OnTargetPerceptionUpdated.AddUniqueDynamic(this, &ASLAIController::OnTargetPerceptionUpdated);
 
 	if (const ASLEnemyCharacter* Enemy = Cast<ASLEnemyCharacter>(InPawn))
@@ -53,6 +56,9 @@ void ASLAIController::OnPossess(APawn* InPawn)
 			StateTree->StartLogic();
 		}
 	}
+
+	// Skill galerisi: oyuncu gelene kadar kuklaya vurur
+	if (AActor* Practice = GetPracticeTarget()) SetTarget(Practice);
 }
 
 void ASLAIController::OnUnPossess()
@@ -82,7 +88,15 @@ void ASLAIController::OnTargetPerceptionUpdated(AActor* Actor, FAIStimulus Stimu
 
 void ASLAIController::ForgetTarget()
 {
-	SetTarget(nullptr);
+	// Oyuncu gitti: skill galerisindeyse kuklaya döner
+	SetTarget(SLBossRules::PickCombatTarget(nullptr, GetPracticeTarget()));
+}
+
+AActor* ASLAIController::GetPracticeTarget() const
+{
+	const APawn* ControlledPawn = GetPawn();
+	const USLEnemyBrainComponent* Brain = ControlledPawn ? ControlledPawn->FindComponentByClass<USLEnemyBrainComponent>() : nullptr;
+	return Brain ? Brain->GetPracticeTarget() : nullptr;
 }
 
 void ASLAIController::ClearTarget()
@@ -121,5 +135,7 @@ void ASLAIController::SetTarget(AActor* NewTarget)
 	if (ASLEnemyCharacter* Enemy = Cast<ASLEnemyCharacter>(GetPawn()))
 	{
 		Enemy->SetCombatFacing(NewTarget != nullptr);
+		// Galeri: kuklaya vuran boss'un pelerini simüle edilmez, oyuncu gelince açılır
+		Enemy->SetClothSimulated(ASLCharacterBase::SimulatesClothAgainst(NewTarget));
 	}
 }

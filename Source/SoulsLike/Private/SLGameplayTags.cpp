@@ -21,6 +21,7 @@ namespace SLGameplayTags
 	UE_DEFINE_GAMEPLAY_TAG(State_GuardRegenDelay, "State.GuardRegenDelay");
 	UE_DEFINE_GAMEPLAY_TAG(State_Attack_Light_Windup, "State.Attack.Light.Windup");
 	UE_DEFINE_GAMEPLAY_TAG(State_Attack_Heavy_Windup, "State.Attack.Heavy.Windup");
+	UE_DEFINE_GAMEPLAY_TAG(State_Attack_Crushing, "State.Attack.Crushing");
 
 	UE_DEFINE_GAMEPLAY_TAG(Ability_Attack, "Ability.Attack");
 	UE_DEFINE_GAMEPLAY_TAG(Ability_Dodge, "Ability.Dodge");
@@ -36,7 +37,11 @@ namespace SLGameplayTags
 	UE_DEFINE_GAMEPLAY_TAG(Event_Blocked, "Event.Blocked");
 	UE_DEFINE_GAMEPLAY_TAG(Event_ParrySuccess, "Event.ParrySuccess");
 	UE_DEFINE_GAMEPLAY_TAG(Event_Stagger, "Event.Stagger");
+	UE_DEFINE_GAMEPLAY_TAG(Event_Attack_Flash, "Event.Attack.Flash");
 	UE_DEFINE_GAMEPLAY_TAG(Event_Knockdown, "Event.Knockdown");
+	UE_DEFINE_GAMEPLAY_TAG(Event_ParryCounter, "Event.ParryCounter");
+	UE_DEFINE_GAMEPLAY_TAG(Event_EvadeSlash, "Event.EvadeSlash");
+	UE_DEFINE_GAMEPLAY_TAG(Event_AirSlam_Land, "Event.AirSlam.Land");
 	UE_DEFINE_GAMEPLAY_TAG(Event_Finisher, "Event.Finisher");
 	UE_DEFINE_GAMEPLAY_TAG(Event_Input_BlockReleased, "Event.Input.BlockReleased");
 

@@ -11,21 +11,33 @@
 #include "AI/SLAttackTokenSubsystem.h"
 #include "AI/SLEnemyBrainComponent.h"
 #include "AI/SLMoveSet.h"
+#include "AI/SLBossRules.h"
 #include "SLGameplayTags.h"
 #include "Characters/SLCharacterBase.h"
+#include "Combat/SLCombatComponent.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Navigation/PathFollowingComponent.h"
 #include "StateTreeExecutionContext.h"
+#include "SoulsLike.h"
 
 namespace
 {
-	// Saldırı noktasına MaxRange'in bu oranına kadar yaklaş: tam sınırda durup ıskalamasın
-	constexpr float ApproachRangeRatio = 0.8f;
 
+	// Vuruşlar bitince iptal penceresi bu kadar açık kalır (vuruş okunsun), sonra halka biter: toparlanma
+	// kuyruğu beklenmez, sonraki halka / seri ya da geri sekme hemen başlar
+	constexpr float EarlyLinkEndHold = 0.2f;
 
 	// Halkalar arası beklemede hedefe dönme hızı (oyuncunun saldırı yönlendirmesiyle aynı his)
 	constexpr float StringGapTurnSpeed = 6.f;
+
+	// Sonraki kombo adımı hedefe yetişir mi (adımın mıknatıs menzili, AI menziliyle aynı pay)
+	bool IsComboTargetInReach(const APawn* Pawn, const AActor* Target, const USLMeleeAttackAbility* Instance)
+	{
+		if (!Pawn || !Target || !Instance) return false;
+		const float Distance = FVector::Dist2D(Pawn->GetActorLocation(), Target->GetActorLocation());
+		return SLBossRules::ShouldContinueCombo(Distance, Instance->GetMagnetRange() * 1.2f);
+	}
 
 	bool IsTargetAlive(const AActor* Target)
 	{
@@ -59,6 +71,15 @@ namespace
 		bOutActive = Spec && Spec->IsActive();
 		return Spec ? Cast<USLMeleeAttackAbility>(Spec->GetPrimaryInstance()) : nullptr;
 	}
+
+	// Halkanın rengini yeteneğe ver (ezmiyorsa önceki dizinin rengini temizler)
+	void ApplyMeleeLinkColor(UAbilitySystemComponent* ASC, const FSLStringLink& Link)
+	{
+		const FGameplayAbilitySpec* Spec = ASC && Link.Ability ? ASC->FindAbilitySpecFromClass(Link.Ability) : nullptr;
+		USLMeleeAttackAbility* Instance = Spec ? Cast<USLMeleeAttackAbility>(Spec->GetPrimaryInstance()) : nullptr;
+		if (!Instance) return;
+		Instance->SetColorOverride(SLBossRules::ResolveLinkColor(Link.bOverrideColor, Link.Color, Instance->AttackColor));
+	}
 }
 
 EStateTreeRunStatus FSLMeleeAttackTask::EnterState(FStateTreeExecutionContext& Context,
@@ -68,6 +89,7 @@ EStateTreeRunStatus FSLMeleeAttackTask::EnterState(FStateTreeExecutionContext& C
 	Data.AttackIndex = INDEX_NONE;
 	Data.StringIndex = INDEX_NONE;
 	Data.LinkIndex = 0;
+	Data.CancelOpenFor = -1.f;
 	Data.bLastLinkContact = false;
 	Data.Phase = ESLAttackPhase::Approach;
 	Data.PhaseTime = 0.f;
@@ -122,7 +144,7 @@ EStateTreeRunStatus FSLMeleeAttackTask::Tick(FStateTreeExecutionContext& Context
 	case ESLAttackPhase::Opening:
 		return Brain->IsInOpening() ? EStateTreeRunStatus::Running : EStateTreeRunStatus::Succeeded;
 	default:
-		return Data.StringIndex != INDEX_NONE ? TickStringAttacking(Data) : TickAttacking(Data);
+		return Data.StringIndex != INDEX_NONE ? TickStringAttacking(Data, DeltaTime) : TickAttacking(Data);
 	}
 }
 
@@ -167,16 +189,27 @@ EStateTreeRunStatus FSLMeleeAttackTask::TickApproach(FInstanceDataType& Data, fl
 	float MaxRange = 0.f;
 	if (!Character || !ResolveMeleeTaskAttack(Data, Brain, Ability, MaxRange)) return EStateTreeRunStatus::Failed;
 
-	if (Distance <= MaxRange)
+	if (SLBossRules::CanStartLink(Distance, MaxRange))
 	{
-		// Menzilde: dur ve vur. Hedefe dönme ve yapışma yeteneğin mıknatısında (Motion Warping).
+		// Menzilde (deneme döngüsünde de): dur ve vur. Hedefe dönme ve yapışma yeteneğin mıknatısında (Motion Warping).
 		Data.AIController->StopMovement();
 		Character->GetCharacterMovement()->MaxWalkSpeed = Data.SavedWalkSpeed;
 
 		UAbilitySystemComponent* ASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Character);
+		const FSLAttackString* String = Brain ? Brain->GetString(Data.StringIndex) : nullptr;
+		if (String && String->Links.IsValidIndex(Data.LinkIndex))
+		{
+			ApplyMeleeLinkColor(ASC, String->Links[Data.LinkIndex]);
+		}
 		if (!ASC || !ASC->TryActivateAbilityByClass(Ability))
 		{
 			return EStateTreeRunStatus::Failed;
+		}
+		if (USLCombatComponent::IsTraceDebugOn())
+		{
+			UE_LOG(LogSoulsLike, Display, TEXT("[Trace] %s starts %s at (%.0f, %.0f), %.0f from %s (range %.0f)"),
+				*GetNameSafe(Character), *GetNameSafe(Ability.Get()), Character->GetActorLocation().X,
+				Character->GetActorLocation().Y, Distance, *GetNameSafe(Data.Target), MaxRange);
 		}
 		Data.Phase = ESLAttackPhase::Attacking;
 		Data.PhaseTime = 0.f;
@@ -188,7 +221,10 @@ EStateTreeRunStatus FSLMeleeAttackTask::TickApproach(FInstanceDataType& Data, fl
 	Character->GetCharacterMovement()->MaxWalkSpeed = Data.ApproachSpeed;
 	if (Data.AIController->GetMoveStatus() != EPathFollowingStatus::Moving)
 	{
-		Data.AIController->MoveToActor(Data.Target, MaxRange * ApproachRangeRatio,
+		float AgentRadius = 0.f, GoalRadius = 0.f, HalfHeight = 0.f;
+		Character->GetSimpleCollisionCylinder(AgentRadius, HalfHeight);
+		Data.Target->GetSimpleCollisionCylinder(GoalRadius, HalfHeight);
+		Data.AIController->MoveToActor(Data.Target, SLBossRules::ApproachAcceptance(MaxRange, AgentRadius, GoalRadius),
 			/*bStopOnOverlap*/ true, /*bUsePathfinding*/ true, /*bCanStrafe*/ true);
 	}
 	return EStateTreeRunStatus::Running;
@@ -209,7 +245,12 @@ EStateTreeRunStatus FSLMeleeAttackTask::TickAttacking(FInstanceDataType& Data)
 	}
 
 	// Kombo: istenen adıma gelene kadar "tıkla". Yetenek tıklamayı bir sonraki geçiş anında kullanır.
+	// Oyuncu uzaklaştıysa havayı kesmez: kalan adımlar bırakılır
 	const USLMeleeAttackAbility* Instance = Cast<USLMeleeAttackAbility>(Spec->GetPrimaryInstance());
+	if (Instance && Instance->GetComboIndex() + 1 < Data.ComboSteps && !IsComboTargetInReach(Pawn, Data.Target, Instance))
+	{
+		Data.ComboSteps = Instance->GetComboIndex() + 1;
+	}
 	if (Instance && Instance->GetComboIndex() + 1 < Data.ComboSteps && Instance->GetComboInputTag().IsValid())
 	{
 		UAbilitySystemBlueprintLibrary::SendGameplayEventToActor(Pawn, Instance->GetComboInputTag(), FGameplayEventData());
@@ -228,7 +269,8 @@ EStateTreeRunStatus FSLMeleeAttackTask::EnterString(FInstanceDataType& Data, ACh
 	const FSLAttackString* String = Brain ? Brain->GetString(Index) : nullptr;
 	if (!String || String->Links.IsEmpty()) return EStateTreeRunStatus::Failed;
 
-	USLAttackTokenSubsystem* Tokens = USLAttackTokenSubsystem::Get(Character);
+	// Deneme döngüsü (skill galerisi) jeton beklemez: bölmeler aynı anda oynar
+	USLAttackTokenSubsystem* Tokens = Brain->UsesAttackTokens() ? USLAttackTokenSubsystem::Get(Character) : nullptr;
 	if (Tokens && !Tokens->TryAcquire(Character)) return EStateTreeRunStatus::Failed;
 
 	Data.StringIndex = Index;
@@ -236,10 +278,15 @@ EStateTreeRunStatus FSLMeleeAttackTask::EnterString(FInstanceDataType& Data, ACh
 	Data.ComboSteps = String->Links[0].ComboSteps;
 	Brain->NotifyStringStarted(Index);
 	Data.SavedWalkSpeed = Character->GetCharacterMovement()->MaxWalkSpeed;
-	return TickApproach(Data, Distance);
+	if (!Brain->IsTestLoopActive()) return TickApproach(Data, Distance);
+
+	// Deneme döngüsü boss'u başlangıç yerine ışınlar: menzil oradan yeniden ölçülür (yoksa eski
+	// mesafeyle "menzildeyim" sanıp uzaktan vurur ve ıskalar)
+	Brain->ResetToTestAnchor(Data.Target);
+	return TickApproach(Data, FVector::Dist2D(Character->GetActorLocation(), Data.Target->GetActorLocation()));
 }
 
-EStateTreeRunStatus FSLMeleeAttackTask::TickStringAttacking(FInstanceDataType& Data)
+EStateTreeRunStatus FSLMeleeAttackTask::TickStringAttacking(FInstanceDataType& Data, float DeltaTime)
 {
 	APawn* Pawn = Data.AIController->GetPawn();
 	const USLEnemyBrainComponent* Brain = USLEnemyBrainComponent::FindFor(Data.AIController);
@@ -252,7 +299,13 @@ EStateTreeRunStatus FSLMeleeAttackTask::TickStringAttacking(FInstanceDataType& D
 	const USLMeleeAttackAbility* Instance = FindMeleeTaskInstance(ASC, Link.Ability, bActive);
 	if (!bActive) return FinishLink(Data);
 
-	// Kombo: istenen adıma gelene kadar "tıkla"
+	// Kombo: istenen adıma gelene kadar "tıkla". Vuruş ıskalasa da aynı kombo sürer (adım başında
+	// oyuncuya döner); oyuncu erişimden çıktıysa kalan adımlar bırakılır, boss yaklaşıp sonraki halkaya geçer.
+	const bool bInReach = IsComboTargetInReach(Pawn, Data.Target, Instance);
+	if (Instance && !bInReach && Instance->GetComboIndex() + 1 < Data.ComboSteps)
+	{
+		Data.ComboSteps = Instance->GetComboIndex() + 1;
+	}
 	const bool bStepsDone = !Instance || Instance->GetComboIndex() + 1 >= Data.ComboSteps;
 	if (!bStepsDone && Instance->GetComboInputTag().IsValid())
 	{
@@ -262,16 +315,35 @@ EStateTreeRunStatus FSLMeleeAttackTask::TickStringAttacking(FInstanceDataType& D
 
 	// Akıcı geçiş: sonraki halka beklemesizse iptal penceresinde hemen başlar
 	const int32 Next = Data.LinkIndex + 1;
-	if (bStepsDone && String->Links.IsValidIndex(Next) && String->Links[Next].Gap <= 0.f
+	// Oyuncu uzaktaysa beklemeli yoldan (dön, yaklaş) gider
+	if (bStepsDone && bInReach && String->Links.IsValidIndex(Next) && String->Links[Next].Gap <= 0.f
 		&& ASC->HasMatchingGameplayTag(SLGameplayTags::State_Window_Cancel))
 	{
 		Data.bLastLinkContact = Instance && Instance->HadContactThisActivation();
+		ApplyMeleeLinkColor(ASC, String->Links[Next]);
 		if (ASC->TryActivateAbilityByClass(String->Links[Next].Ability))
 		{
 			Data.LinkIndex = Next;
 			Data.ComboSteps = String->Links[Next].ComboSteps;
 			Data.PhaseTime = 0.f;
+			Data.CancelOpenFor = -1.f;
+			return EStateTreeRunStatus::Running;
 		}
+	}
+
+	// Anında zincir olmadı (son halka, beklemeli halka ya da oyuncu uzakta): toparlanmayı kes, devam et
+	const bool bCancelOpen = ASC->HasMatchingGameplayTag(SLGameplayTags::State_Window_Cancel);
+	Data.CancelOpenFor = bCancelOpen ? FMath::Max(Data.CancelOpenFor, 0.f) + DeltaTime : -1.f;
+	const USLCombatComponent* Combat = Pawn ? Pawn->FindComponentByClass<USLCombatComponent>() : nullptr;
+	const bool bTracing = Combat && Combat->IsTracing();
+	if (SLBossRules::ShouldEndLinkEarly(bStepsDone, bCancelOpen, bTracing, Data.CancelOpenFor, EarlyLinkEndHold))
+	{
+		if (const FGameplayAbilitySpec* Spec = ASC->FindAbilitySpecFromClass(Link.Ability))
+		{
+			ASC->CancelAbilityHandle(Spec->Handle);
+		}
+		Data.CancelOpenFor = -1.f;
+		return FinishLink(Data);
 	}
 	return EStateTreeRunStatus::Running;
 }
@@ -282,7 +354,7 @@ EStateTreeRunStatus FSLMeleeAttackTask::FinishLink(FInstanceDataType& Data)
 	USLEnemyBrainComponent* Brain = USLEnemyBrainComponent::FindFor(Data.AIController);
 	const FSLAttackString* String = Brain ? Brain->GetString(Data.StringIndex) : nullptr;
 	UAbilitySystemComponent* ASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Pawn);
-	if (!String || !ASC) return EStateTreeRunStatus::Failed;
+	if (!String || !ASC || !String->Links.IsValidIndex(Data.LinkIndex)) return EStateTreeRunStatus::Failed;
 
 	bool bActive = false;
 	const USLMeleeAttackAbility* Instance = FindMeleeTaskInstance(ASC, String->Links[Data.LinkIndex].Ability, bActive);
@@ -298,13 +370,20 @@ EStateTreeRunStatus FSLMeleeAttackTask::FinishLink(FInstanceDataType& Data)
 		return EStateTreeRunStatus::Running;
 	}
 
-	// Seri bitti: savunmasız süre. Jeton bırakılır, başka düşman sıra alabilir.
+	// Seri bitti. Jeton bırakılır, başka düşman sıra alabilir.
 	Data.AIController->StopMovement();
-	Brain->BeginOpening(Data.StringIndex, !Data.bLastLinkContact);
 	if (USLAttackTokenSubsystem* Tokens = USLAttackTokenSubsystem::Get(Pawn))
 	{
 		Tokens->Release(Pawn);
 	}
+
+	// Ya havalanarak geri seker (açılış yok) ya da savunmasız kalır
+	if (SLBossRules::ShouldRetreat(String->RetreatChance, FMath::FRand())
+		&& Brain->TryRetreat())
+	{
+		return EStateTreeRunStatus::Succeeded;
+	}
+	Brain->BeginOpening(Data.StringIndex, !Data.bLastLinkContact);
 	Data.Phase = ESLAttackPhase::Opening;
 	Data.PhaseTime = 0.f;
 	return Brain->IsInOpening() ? EStateTreeRunStatus::Running : EStateTreeRunStatus::Succeeded;

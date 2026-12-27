@@ -112,7 +112,8 @@ struct SOULSLIKE_API FSLCombatMovementTask : public FStateTreeAIActionTaskBase
 private:
 	// Saldırı zamanı geldiyse true
 	static bool Update(FInstanceDataType& Data, float DeltaTime);
-	static void ChooseIdleMode(FInstanceDataType& Data);
+	// bBoss: boss hiç durmaz (SLBossRules::ShouldPauseWhileWaiting)
+	static void ChooseIdleMode(FInstanceDataType& Data, bool bBoss);
 	static void MoveAround(FInstanceDataType& Data, const FVector& TargetLoc, const FVector& FromTarget);
 	static void MoveAway(FInstanceDataType& Data, const FVector& TargetLoc, const FVector& FromTarget);
 	static void FlankAwayFrom(FInstanceDataType& Data, const AActor* Attacker, const FVector& TargetLoc,

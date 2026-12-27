@@ -11,7 +11,7 @@ class UTextBlock;
 class USLStatBarWidget;
 
 /**
- * Ekranın altında boss barı: ad, can (gecikmeli iz) ve altında ince gard barı.
+ * Ekranın üst ortasında boss barı: ad, can (gecikmeli iz) ve altında ince gard barı.
  * Widget ağacı kodda kurulur. Boss ölünce yavaşça solar.
  */
 UCLASS()
@@ -22,6 +22,8 @@ class SOULSLIKE_API USLBossBarWidget : public UUserWidget
 public:
 	void SetBoss(ASLCharacterBase* InBoss, const FText& InName);
 	bool HasBoss() const { return Boss.IsValid(); }
+	const USLStatBarWidget* GetGuardBar() const { return GuardBar; }
+	const USLStatBarWidget* GetHealthBar() const { return HealthBar; }
 
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;

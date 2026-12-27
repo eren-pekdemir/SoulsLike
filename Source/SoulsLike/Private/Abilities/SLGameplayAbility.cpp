@@ -20,7 +20,7 @@ bool USLGameplayAbility::CanActivateAbility(const FGameplayAbilitySpecHandle Han
 	FGameplayTagContainer BusyTags;
 	if (!CanInterruptAttack()) BusyTags.AddTag(SLGameplayTags::State_Attacking);
 	if (!CanInterruptDodge()) BusyTags.AddTag(SLGameplayTags::State_Dodging);
-	BusyTags.AddTag(SLGameplayTags::State_HitReact);
+	if (!CanInterruptHitReact()) BusyTags.AddTag(SLGameplayTags::State_HitReact);
 	BusyTags.AddTag(SLGameplayTags::State_Staggered);
 	BusyTags.AddTag(SLGameplayTags::State_Down);
 

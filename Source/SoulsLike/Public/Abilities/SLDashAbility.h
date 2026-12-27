@@ -63,4 +63,11 @@ private:
 
 	// Kesilirse (kusursuz kaçış) durdurulacak montaj
 	TWeakObjectPtr<UAnimMontage> PlayedMontage;
+
+	// Takla hızının zaman eğrisi (sonda yavaşlar); ilk taklada kurulur
+	UPROPERTY(Transient)
+	TObjectPtr<class UCurveFloat> RollStrengthCurve;
+
+	// Kilitliyken takla: karakter hedefe dönmesin diye kapatılan ayar, bitince geri açılır
+	bool bRestoreControllerRotation = false;
 };

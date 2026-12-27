@@ -63,6 +63,10 @@ struct FSLMeleeAttackInstanceData
 
 	UPROPERTY()
 	bool bLastLinkContact = false;
+
+	// Halkanın iptal penceresi açılalı geçen süre (kapalıyken < 0)
+	UPROPERTY()
+	float CancelOpenFor = -1.f;
 };
 
 /**
@@ -90,7 +94,7 @@ private:
 
 	// Seri yolu (beyinde MoveSet varsa)
 	static EStateTreeRunStatus EnterString(FInstanceDataType& Data, ACharacter* Character, float Distance);
-	static EStateTreeRunStatus TickStringAttacking(FInstanceDataType& Data);
+	static EStateTreeRunStatus TickStringAttacking(FInstanceDataType& Data, float DeltaTime);
 	static EStateTreeRunStatus TickStringGap(FInstanceDataType& Data, float DeltaTime);
 	static EStateTreeRunStatus FinishLink(FInstanceDataType& Data);
 };

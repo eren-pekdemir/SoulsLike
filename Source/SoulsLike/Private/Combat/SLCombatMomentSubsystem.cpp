@@ -3,6 +3,7 @@
 
 #include "Combat/SLCombatMomentSubsystem.h"
 
+#include "Combat/SLFeedbackFX.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Camera/SLCameraRigComponent.h"
 #include "NiagaraFunctionLibrary.h"
@@ -29,8 +30,7 @@ USLCombatMomentSubsystem* USLCombatMomentSubsystem::Get(const UObject* WorldCont
 	return World ? World->GetSubsystem<USLCombatMomentSubsystem>() : nullptr;
 }
 
-void USLCombatMomentSubsystem::PlayParryMoment(const AActor* Attacker, const AActor* Defender, float HitStopDuration,
-	const FVector& Location)
+void USLCombatMomentSubsystem::PlayParryMoment(const AActor* Attacker, const AActor* Defender, float HitStopDuration)
 {
 	if (!IsPlayer(Attacker) && !IsPlayer(Defender)) return;
 	// Normal parry sık olur: ekran çakması yok (gard kırılmasına saklı)
@@ -58,7 +58,7 @@ void USLCombatMomentSubsystem::PlayImpactFrame(const FVector& Location)
 	const float Now = GetWorld()->GetRealTimeSeconds();
 	if (Settings->ImpactFrameEffect.IsNull() || Now - LastImpactFrameTime < Settings->ImpactFrameCooldown) return;
 
-	if (UNiagaraSystem* Effect = Settings->ImpactFrameEffect.LoadSynchronous())
+	if (UNiagaraSystem* Effect = SLFeedbackFX::LoadKept(Settings->ImpactFrameEffect))
 	{
 		LastImpactFrameTime = Now;
 		UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), Effect, Location);
@@ -72,6 +72,12 @@ void USLCombatMomentSubsystem::PlayPerfectDodgeMoment(const AActor* Source)
 	KickPlayerCamera(Settings->ParryFovKick);
 	PlayZoomBlur(Source);
 	PlayMoment(Settings->PerfectDodgeSlowMoDilation, Settings->PerfectDodgeSlowMoTime, Settings->ParryFlashAlpha, 0.01f);
+}
+
+void USLCombatMomentSubsystem::PlayAttackFlashMoment()
+{
+	const USLCombatFeelSettings* Settings = GetDefault<USLCombatFeelSettings>();
+	PlayMoment(Settings->AttackFlashSlowMoDilation, Settings->AttackFlashSlowMoTime, /*FlashAlpha*/ 0.f, 0.01f);
 }
 
 void USLCombatMomentSubsystem::PlaySkillMoment(const AActor* Source)
@@ -91,7 +97,7 @@ void USLCombatMomentSubsystem::PlayZoomBlur(const AActor* Source)
 	const USLCombatFeelSettings* Settings = GetDefault<USLCombatFeelSettings>();
 	if (Settings->ZoomBlurEffect.IsNull()) return;
 
-	if (UNiagaraSystem* Effect = Settings->ZoomBlurEffect.LoadSynchronous())
+	if (UNiagaraSystem* Effect = SLFeedbackFX::LoadKept(Settings->ZoomBlurEffect))
 	{
 		UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), Effect, Source->GetActorLocation());
 	}
@@ -126,8 +132,18 @@ void USLCombatMomentSubsystem::PlayMoment(float Dilation, float RealTime, float 
 		FMath::Max(HitStopDuration, 0.01f), false);
 }
 
+void USLCombatMomentSubsystem::YieldSlowMotion()
+{
+	FTimerManager& Timers = GetWorld()->GetTimerManager();
+	Timers.ClearTimer(StartTimer);
+	Timers.ClearTimer(StopTimer);
+	StopSlowMotion();
+}
+
 void USLCombatMomentSubsystem::StartSlowMotion()
 {
+	// Beklerken başka bir sahne zamanı yavaşlattıysa karışma
+	if (!bOwnsDilation && !FMath::IsNearlyEqual(UGameplayStatics::GetGlobalTimeDilation(this), 1.f)) return;
 	UGameplayStatics::SetGlobalTimeDilation(this, PendingDilation);
 	bOwnsDilation = true;
 

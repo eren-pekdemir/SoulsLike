@@ -1,4 +1,4 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
+// Fill out your copyright notice in the Description page of Project Settings.
 
 #pragma once
 
@@ -92,19 +92,24 @@ public:
 	// Savaş başladı / yeniden konumlanmaya dönüldü: bekleme geçmişteyse kısa bir ilk bekleme ver
 	void NotifyEngaged();
 
+	// Giriş sahnesi oynayamadıysa bir daha bekleme
+	void MarkIntroSkipped() { bIntroSkipped = true; NotifyEngaged(); }
+
+	// Boss müziği: oyuncuyla dövüşüyorsa bu fazın parçası
+	void UpdateMusic() const;
+
 	// Sendeleme, yere düşme, vurulma tepkisi ya da ölüm: bu sırada hareket ve karar yok
 	bool IsBusy() const;
 
 	// IsBusy'nin baktığı durumlar
-	static FGameplayTagContainer GetBusyTags();
-
-	float GetTimeUntilNextAttack() const;
+	static const FGameplayTagContainer& GetBusyTags();
 
 	// Saldırı durumu başladı: saldırırken oyuncuya tepki verilmez (yarıda bırakmasın)
-	void NotifyAttackStarted() { bAttacking = true; }
+	void NotifyAttackStarted() { bAttacking = true; bRecoveryRetreatRequested = false; }
 
 	// --- Seriler (boss): MoveSet atanmışsa tek saldırı yerine seri seçilir ---
 	bool HasMoveSet() const;
+	const USLMoveSet* GetMoveSet() const { return MoveSet; }
 
 	// Bu mesafeye ve faza uygun bir seri seç (indeks). Yoksa INDEX_NONE.
 	int32 ChooseString(float Distance) const;
@@ -112,20 +117,60 @@ public:
 	const FSLAttackString* GetString(int32 Index) const;
 
 	// Seri başladı: bitene ve açılış penceresi kapanana kadar oyuncuya tepki yok
-	void NotifyStringStarted(int32 StringIndex) { bAttacking = true; CurrentStringIndex = StringIndex; }
+	void NotifyStringStarted(int32 StringIndex) { bAttacking = true; CurrentStringIndex = StringIndex; bCloseInNext = false; bRecoveryRetreatRequested = false; }
 
 	// Seri bitti: savunmasız süre başlar (State.Opening). bWhiffed = son halka kimseye değmedi.
 	void BeginOpening(int32 StringIndex, bool bWhiffed);
 
 	bool IsInOpening() const { return OpeningEndTime > 0.f; }
 
+	// Seri sonu: havalanarak geri sekme yeteneğini başlatır (StartupAbilities'te yoksa false).
+	// Sekerse sonraki seri uzaktan atılan bir skill olur (NotifyRetreated).
+	bool TryRetreat();
+
+	// Geri sekti: sonraki seçim atılma serilerinden (yeni seri başlayınca biter)
+	void NotifyRetreated() { bCloseInNext = true; }
+
 	// Seri görevi çıktı (açılış bittikten ya da kesildikten sonra): bekleme süreleri başlar
 	void NotifyStringFinished(int32 StringIndex);
 
 	int32 GetPhase() const { return Phase; }
 
+	// Sha Chi doldu: hemen saldırmaz, geri atılır ve RecoveryAttackDelay bekler (oyuncu görsün)
+	void NotifyRecoveredFromExhaustion();
+	float GetSecondsUntilNextAttack() const;
+	bool WasRecoveryRetreatRequested() const { return bRecoveryRetreatRequested; }
+	// Toparlanma beklemesi sürüyor: saldırmadan önce uzakta durur (oyuncu saldırıyı görsün)
+	bool IsKeepingDistance() const;
+	float GetRecoveryKeepDistance() const { return RecoveryKeepDistance; }
+
+	// Deneme döngüsü: bu seriyi (ad, ad parçası ya da sıra no) tekrar tekrar yap. Boş = kapalı.
+	// Sahnedeki boss'u seç -> Details -> Debug. Konsoldaki SL.Boss.TestString doluysa o geçerli.
+	UPROPERTY(EditAnywhere, Category = "Debug")
+	FString TestString;
+
+	void SetTestString(const FString& Value) { TestString = Value; }
+
+	// Skill galerisi: oyuncu görülmüyorken saldırılacak kukla (sahnede, bölmedeki boss'un Details'inden)
+	UPROPERTY(EditInstanceOnly, Category = "Debug")
+	TObjectPtr<AActor> PracticeTarget;
+
+	AActor* GetPracticeTarget() const { return PracticeTarget; }
+
+	// Saldırı jetonu beklenir mi: deneme döngüsündeki boss beklemez (galeride bölmeler birbirini beklemesin)
+	bool UsesAttackTokens() const;
+
+	// --- Deneme döngüsü (konsol: SL.Boss.TestString <ad|parça|sıra>, boş = kapalı) ---
+	// Açıkken boss yalnızca o seriyi yapar: bekleme yok, yürümez, her seride başlangıç noktasına döner.
+	int32 GetTestStringIndex() const;
+	bool IsTestLoopActive() const { return GetTestStringIndex() != INDEX_NONE; }
+
+	// Boss'u ilk konumuna (BeginPlay) koyar ve hedefe döndürür
+	void ResetToTestAnchor(const AActor* Target) const;
+
 	// Oyuncuyu fark edip savaşa girdi mi (boss barı bununla belirir)
-	bool HasEngaged() const { return bEngaged; }
+	// (galeride kuklaya vuran boss sayılmaz: oyuncu hedefte olmalı)
+	bool HasEngaged() const;
 
 	// Faz 2: Personality2 atanmışsa kişilik değişir
 	void SetPhase(int32 NewPhase);
@@ -174,12 +219,21 @@ protected:
 	TArray<FSLEnemyAttack> Attacks;
 
 	// Boss: saldırı serileri. Atanmışsa Attacks yerine bu kullanılır.
-	UPROPERTY(EditDefaultsOnly, Category = "Brain|Boss")
+	// Sahnedeki tek bir boss'ta da değiştirilebilir (skill galerisi bölmeleri kendi setini kullanır).
+	UPROPERTY(EditAnywhere, Category = "Brain|Boss")
 	TObjectPtr<USLMoveSet> MoveSet;
 
 	// Boss faz 2 kişiliği (boşsa kişilik değişmez)
 	UPROPERTY(EditDefaultsOnly, Category = "Brain|Boss")
 	TObjectPtr<USLEnemyPersonality> Personality2;
+
+	// Sersemlikten toparlanınca ilk saldırıdan önceki bekleme (sn)
+	UPROPERTY(EditAnywhere, Category = "Brain", meta = (ClampMin = "0"))
+	float RecoveryAttackDelay = 2.f;
+
+	// Toparlanma beklemesinde tutulan mesafe (cm): oyuncunun atılma kesiği menzilinin (750) dışı
+	UPROPERTY(EditAnywhere, Category = "Brain", meta = (ClampMin = "0"))
+	float RecoveryKeepDistance = 850.f;
 
 	// Adalet: düşman saldırısının vuruştan önceki görünür hazırlığı en az bu kadar olmalı (sn).
 	// Daha kısaysa oyun başında uyarı yazılır (oyuncu tepki veremez).
@@ -191,6 +245,8 @@ protected:
 	float RepeatPenalty = 0.35f;
 
 private:
+	FVector TestAnchor = FVector::ZeroVector;
+
 	float Now() const;
 	float RollAttackInterval(float Scale) const;
 
@@ -211,9 +267,15 @@ private:
 	void StopBlocking();
 	void EndReaction();
 	bool IsFacingUs(const AActor* Target) const;
+	/** Atanan kişilik; atanmadıysa varsayılan ayarlar */
+	const USLEnemyPersonality& GetPersonality() const;
 	bool IsAbilityActive(TSubclassOf<UGameplayAbility> AbilityClass) const;
 	bool ActivateAbilityOfClass(TSubclassOf<UGameplayAbility> AbilityClass) const;
 	AActor* GetTarget() const;
+
+	// Oyuncuyla ilk karşılaşmada bossun giriş sahnesini başlatır (ya da sürüyorsa bekler)
+	bool DeferForBossIntro();
+	bool bIntroSkipped = false;
 
 	ESLReaction Reaction = ESLReaction::None;
 	float ReactAt = 0.f;
@@ -229,6 +291,7 @@ private:
 	float ParryCloseTime = 0.f;
 
 	float NextAttackTime = 0.f;
+	bool bRecoveryRetreatRequested = false;
 	int32 LastAttackIndex = INDEX_NONE;
 	TArray<float> CooldownUntil;
 
@@ -236,6 +299,9 @@ private:
 	int32 Phase = 1;
 	bool bEngaged = false;
 	int32 LastStringIndex = INDEX_NONE;
+
+	// Geri sekti: sonraki seri uzaktan atılarak gelir
+	bool bCloseInNext = false;
 	int32 CurrentStringIndex = INDEX_NONE;
 	TArray<float> StringCooldownUntil;
 	float OpeningEndTime = 0.f;

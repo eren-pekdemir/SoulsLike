@@ -19,6 +19,9 @@ public:
 	void NotifyPlayerDied();
 
 protected:
+	// Bölüm açılınca ortam müziği (Project Settings -> SoulsLike Presentation -> AmbientMusic)
+	virtual void BeginPlay() override;
+
 	// Ölüm anından kararmaya kadar (sn): ölüm animasyonu görünsün
 	UPROPERTY(EditDefaultsOnly, Category = "Restart", meta = (ClampMin = "0"))
 	float RestartDelay = 1.5f;

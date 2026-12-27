@@ -1,13 +1,25 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 
-#include "Public/Core/SLGameMode.h"
+#include "Core/SLGameMode.h"
 
 #include "Camera/PlayerCameraManager.h"
+#include "Combat/SLFeedbackFX.h"
+#include "Combat/SLMusicSubsystem.h"
+#include "Combat/SLPresentationSettings.h"
+#include "Sound/SoundBase.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
+
+void ASLGameMode::BeginPlay()
+{
+	Super::BeginPlay();
+	USLMusicSubsystem* Music = USLMusicSubsystem::Get(this);
+	USoundBase* Ambient = SLFeedbackFX::LoadKept(GetDefault<USLPresentationSettings>()->AmbientMusic);
+	if (Music && Ambient) Music->PlayTrack(Ambient);
+}
 
 void ASLGameMode::NotifyPlayerDied()
 {

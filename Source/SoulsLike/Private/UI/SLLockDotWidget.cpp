@@ -42,7 +42,7 @@ void USLLockDotWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 	Super::NativeTick(MyGeometry, InDeltaTime);
 
 	const APawn* Player = GetOwningPlayerPawn();
-	const USLLockOnComponent* Lock = Player ? Player->FindComponentByClass<USLLockOnComponent>() : nullptr;
+	const USLLockOnComponent* Lock = USLLockOnComponent::FindCached(Player, CachedLock);
 	const bool bLocked = Lock && OwnerActor.IsValid() && Lock->GetTarget() == OwnerActor.Get();
 	SetRenderOpacity(FMath::FInterpConstantTo(GetRenderOpacity(), bLocked ? 1.f : 0.f, InDeltaTime, DotFadeSpeed));
 }
